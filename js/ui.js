@@ -28,7 +28,16 @@
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.clearRect(0, 0, size, size);
       Dish.draw(x, recipe, size, t, { dpr, still });
-      if (silhouette) { x.globalCompositeOperation = "source-in"; x.fillStyle = "rgba(8,6,12,0.82)"; x.fillRect(0, 0, size, size); x.globalCompositeOperation = "source-over"; }
+      if (silhouette) {
+        // silhouette dorée, comme une gravure
+        x.globalCompositeOperation = "source-in";
+        const g = x.createLinearGradient(0, 0, 0, size);
+        g.addColorStop(0, "rgba(246,223,160,0.55)"); g.addColorStop(1, "rgba(140,106,34,0.45)");
+        x.fillStyle = g; x.fillRect(0, 0, size, size);
+        x.globalCompositeOperation = "source-over";
+        x.fillStyle = "rgba(255,240,200,0.9)"; x.font = `italic 800 ${size * 0.26}px Fraunces, Georgia, serif`; x.textAlign = "center"; x.textBaseline = "middle";
+        x.fillText("?", size / 2, size * 0.5);
+      }
     };
     c._draw(0);
     if (!still) animated.add(c);
@@ -545,7 +554,7 @@
   let labStep = "base", labName = "", labNameEdited = false;
   function openLab() {
     const box = el("div");
-    box.innerHTML = `<h2>Labo de recettes</h2><p class="muted">Compose ton plat étape par étape. L'aperçu, la note et le nom changent en direct. Certaines combinaisons cachent des recettes légendaires.</p>
+    box.innerHTML = `<h2>Labo de recettes</h2><p class="muted">Compose ton plat étape par étape. L'aperçu, la note et le nom changent en direct. Certaines combinaisons cachent des recettes légendaires.</p><span class="divider"></span>
       <div class="lab"><div><div class="lab__steps" id="lab-steps"></div><div class="ings" id="lab-ings"></div></div>
       <div class="lab__preview"><div class="lab__stage" id="lab-stage"></div><input class="lab__name" id="lab-name" maxlength="48" aria-label="Nom du plat">
       <div class="row">${"<span id='lab-stars'></span>"}<span id="lab-flag"></span><span class="grow"></span><span class="tiny" id="lab-cost"></span></div>
@@ -650,7 +659,7 @@
   let encTab = "legend";
   function openEncyclo() {
     const box = el("div");
-    box.innerHTML = `<h2>Encyclopédie des plats</h2><p class="muted">Tous les plats, ingrédients et boissons, animés. Clique sur un plat pour le voir en grand.</p><div class="encyclo__tabs" id="enc-tabs"></div><div class="grid" id="enc-grid"></div>`;
+    box.innerHTML = `<h2>Encyclopédie des plats</h2><p class="muted">Tous les plats, ingrédients et boissons, animés. Clique sur un plat pour le voir en grand.</p><span class="divider"></span><div class="encyclo__tabs" id="enc-tabs"></div><div class="grid" id="enc-grid"></div>`;
     openModal(box);
     renderEncyclo();
   }
@@ -712,16 +721,29 @@
   /* ----- bilan de fin de journée ----- */
   function endModal(r) {
     const box = el("div");
-    const sign = (v) => (v >= 0 ? "+" : "") + money(v);
-    box.innerHTML = `<h2>Bilan du jour ${r.day}</h2><p class="muted">Le restaurant a fermé ses portes. Voici comment s'est passée la journée.</p>
-      <div class="report"><div><b style="color:var(--gold)">${money(r.revenue + r.tips)}</b><small>recettes (dont ${money(r.tips)} de pourboires)</small></div>
-      <div><b>${money(r.costs + r.salaries)}</b><small>ingrédients ${money(r.costs)} · salaires ${money(r.salaries)}</small></div>
-      <div><b style="color:${r.profit >= 0 ? "var(--green)" : "var(--red)"}">${sign(r.profit)}</b><small>bénéfice</small></div>
-      <div><b>${r.served} / ${r.served + r.lost}</b><small>clients servis${r.sat ? ` · satisfaction ${Math.round(r.sat)}/100` : ""}</small></div></div>
-      <div class="row" style="margin-bottom:12px"><span class="grow">Réputation</span>${starsHTML(r.stars)}</div>
-      ${r.ups.map((u) => `<div class="ok">${esc(u)}</div>`).join("")}
-      <h3 style="margin:12px 0 8px">Avis des clients</h3><div class="reviews">${r.reviews.map((v) => `<div class="review ${v.critic ? "is-critic" : ""}">${esc(v.text)}</div>`).join("") || '<div class="tiny">Aucun avis.</div>'}</div>
-      <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn btn--big btn--primary" id="end-ok">Préparer le jour ${r.day + 1}</button></div>`;
+    const sign = (v) => (v >= 0 ? "+" : "−") + money(Math.abs(v));
+    const line = (label, v) => `<div class="line"><span>${label}</span><i></i><span>${v}</span></div>`;
+    box.innerHTML = `<h2>Bilan du jour ${r.day}</h2><p>Le restaurant a fermé ses portes. Voici l'addition de la journée.</p><span class="divider"></span>
+      <div class="end-grid">
+        <div class="receipt">
+          <h4>CookFactory</h4><div class="sub">Jour ${r.day} · ${r.served} couvert${r.served > 1 ? "s" : ""}</div>
+          ${line("Recettes", money(r.revenue))}
+          ${line("Pourboires", money(r.tips))}
+          ${line("Ingrédients", "−" + money(r.costs))}
+          ${line("Salaires", "−" + money(r.salaries))}
+          <div class="line total"><span>Bénéfice</span><i></i><span>${sign(r.profit)}</span></div>
+          <div class="stamp ${r.profit >= 0 ? "is-pos" : "is-neg"}">${r.profit >= 0 ? "Payé" : "Dans le rouge"}</div>
+          <div class="line" style="margin-top:14px"><span>Clients servis</span><i></i><span>${r.served} / ${r.served + r.lost}</span></div>
+          ${r.sat ? line("Satisfaction", Math.round(r.sat) + " / 100") : ""}
+          <div class="line"><span>Réputation</span><i></i>${starsHTML(r.stars)}</div>
+        </div>
+        <div>
+          ${r.ups.length ? `<h3>L'équipe progresse</h3>${r.ups.map((u) => `<div class="ok">${esc(u)}</div>`).join("")}` : ""}
+          <h3>Avis des clients</h3>
+          <div class="reviews">${r.reviews.map((v) => `<div class="review ${v.critic ? "is-critic" : ""}">${esc(v.text)}</div>`).join("") || '<div class="tiny">Aucun avis aujourd\'hui.</div>'}</div>
+          <div class="row" style="margin-top:20px;justify-content:flex-end"><button class="btn btn--big btn--primary" id="end-ok">Préparer le jour ${r.day + 1}</button></div>
+        </div>
+      </div>`;
     openModal(box, false);
     $("#end-ok").addEventListener("click", () => { closeModal(); renderPanel(); renderRail(); renderHud(); });
   }
@@ -729,7 +751,7 @@
   /* ----- aide ----- */
   function helpModal() {
     openModal(`<h2>Bienvenue dans CookFactory</h2>
-      <p class="muted" style="margin-bottom:12px">Tu reprends un petit restaurant de cuisine du monde. Une journée de service dure de 11 h à 23 h (environ 4 minutes).</p>
+      <p>Tu reprends un petit restaurant de cuisine du monde. Une journée de service dure de 11 h à 23 h, soit environ 4 minutes.</p><span class="divider"></span>
       <div class="card"><b>1. Prépare</b><div class="tiny">La carte contient déjà 3 plats. Crée-en d'autres dans le <b>Labo</b>, règle les prix dans <b>Carte</b>, embauche dans <b>Équipe</b>, ajoute tables et postes dans <b>Aménager</b>.</div></div>
       <div class="card"><b>2. Ouvre le restaurant</b><div class="tiny">Les clients arrivent, s'installent et lèvent la main. Les serveurs prennent les commandes, les cuisiniers cuisinent sur le bon poste, puis les plats sont servis.</div></div>
       <div class="card"><b>3. Interviens</b><div class="tiny">Change la vitesse, clique sur un ticket pour le passer en priorité, lance un <b>Coup de fouet</b>, ou clique sur un client impatient pour lui offrir un verre.</div></div>

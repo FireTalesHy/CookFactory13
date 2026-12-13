@@ -9,13 +9,13 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,500;1,9..144,700;1,9..144,800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/ui.css">
 </head>
 <body>
   <div id="app" class="app" hidden>
     <header class="hud">
-      <div class="logo">Cook<b>Factory</b></div>
+      <div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="tq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d2c3"/></linearGradient></defs><path d="M10 24c-5 0-7-4-6-7 1-4 5-5 8-4 1-4 4-7 8-7s7 3 8 7c3-1 7 0 8 4 1 3-1 7-6 7z" fill="url(#tq)" stroke="#8c6a22" stroke-width="1.4"/><rect x="10" y="24" width="20" height="9" rx="2" fill="url(#tq)" stroke="#8c6a22" stroke-width="1.4"/><path d="M13 26v5M20 26v5M27 26v5" stroke="#c9b48a" stroke-width="1.2"/></svg><span>Cook<b>Factory</b></span></div>
       <div class="hud__group">
         <span class="chip" id="hud-day">Jour 1</span>
         <span class="chip chip--clock" id="hud-clock">11:00</span>
@@ -63,7 +63,9 @@
   <div class="start" id="start">
     <canvas class="start__bg" id="start-bg"></canvas>
     <div class="start__card">
+      <svg class="start__crest" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#b8893a" stroke-width="1.6" stroke-linecap="round"><path d="M14 50c-6-8-8-20-2-30M50 50c6-8 8-20 2-30"/><path d="M13 44c-3 0-5-2-5-4 2 0 4 1 5 4zM11 36c-3-1-4-3-4-5 2 0 4 2 4 5zM11 28c-2-1-3-4-2-6 2 1 3 3 2 6zM51 44c3 0 5-2 5-4-2 0-4 1-5 4zM53 36c3-1 4-3 4-5-2 0-4 2-4 5zM53 28c2-1 3-4 2-6-2 1-3 3-2 6z" fill="#d9b45c"/></g><g transform="translate(12 10)"><svg width="40" height="40" viewBox="0 0 40 40"><defs><linearGradient id="tq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d2c3"/></linearGradient></defs><path d="M10 24c-5 0-7-4-6-7 1-4 5-5 8-4 1-4 4-7 8-7s7 3 8 7c3-1 7 0 8 4 1 3-1 7-6 7z" fill="url(#tq)" stroke="#8c6a22" stroke-width="1.4"/><rect x="10" y="24" width="20" height="9" rx="2" fill="url(#tq)" stroke="#8c6a22" stroke-width="1.4"/><path d="M13 26v5M20 26v5M27 26v5" stroke="#c9b48a" stroke-width="1.2"/></svg></g></svg>
       <h1>Cook<b>Factory</b></h1>
+      <span class="divider"></span>
       <p>Ouvre ton restaurant de cuisine du monde. Invente tes recettes, découvre les douze plats légendaires, monte ton équipe et tiens le service jusqu'à 23 h.</p>
       <div class="start__btns">
         <button class="btn btn--big btn--primary" id="btn-new">Nouvelle partie</button>
