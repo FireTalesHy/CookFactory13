@@ -801,47 +801,146 @@ window.CFGame = (() => {
 
   /* ================= DESSIN DU RESTAURANT ================= */
   let viewT = 0;
+  const shadowCv = document.createElement("canvas");
+  shadowCv.width = Wd.W; shadowCv.height = Wd.H;
+  const sctx = shadowCv.getContext("2d");
+  const glowCv = document.createElement("canvas");
+  glowCv.width = Wd.W; glowCv.height = Wd.H;
+  const gctx = glowCv.getContext("2d");
+  const canFilter = "filter" in sctx;
+  const motes = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), s: 0.3 + Math.random() * 0.7, ph: Math.random() * 6.28 }));
+  const puffs = [];
+
+  /* direction du soleil selon l'heure : ombres vers la droite le matin, vers la gauche le soir */
+  function sun(hour) {
+    const k = clamp((hour - 15) / 4, -1, 1);           // -1 matin, +1 soir
+    const day = hour < 19.5;
+    return {
+      lean: day ? -k * 0.75 : 0.15,                       // inclinaison de l'ombre
+      len: day ? 0.42 + Math.abs(k) * 0.25 : 0.22,       // longueur
+      alpha: day ? 0.34 : 0.22,
+      blur: day ? 1.2 : 2.2,
+      shafts: day ? clamp(1 - Math.abs(k) * 0.35, 0, 1) * (hour < 18 ? 1 : (19.5 - hour) / 1.5) : 0,
+    };
+  }
+
   function render(ctx, dtReal, hover) {
     viewT += dtReal;
     const t = viewT;
     const x = ctx;
     x.imageSmoothingEnabled = false;
     x.drawImage(staticLayer, 0, 0);
-    const hour = live ? live.hour : 15;
+    const hour = live && live.open ? live.hour : 15.5;
     const night = hour >= 19;
+    const sn = sun(hour);
+
+    // rais de lumière des fenêtres (sous les objets, sur le sol)
+    if (sn.shafts > 0.02) {
+      x.save();
+      x.globalCompositeOperation = "lighter";
+      [12, 16].forEach((wx) => {
+        const x0 = wx * T + 4, x1 = x0 + 2 * T - 8, y0 = 18;
+        const dx = sn.lean * 90, len = 150;
+        const g = x.createLinearGradient(0, y0, 0, y0 + len);
+        g.addColorStop(0, `rgba(255,236,190,${0.2 * sn.shafts})`);
+        g.addColorStop(1, "rgba(255,236,190,0)");
+        x.fillStyle = g;
+        x.beginPath();
+        x.moveTo(x0, y0); x.lineTo(x1, y0);
+        x.lineTo(x1 + dx + 18, y0 + len); x.lineTo(x0 + dx - 10, y0 + len);
+        x.closePath();
+        x.fill();
+      });
+      // poussière qui flotte dans la lumière
+      motes.forEach((m, i) => {
+        const wx = i % 2 ? 12 : 16;
+        const py = 24 + ((m.y * 130 + t * 4 * m.s) % 130);
+        const px = wx * T + 6 + m.x * 22 + (sn.lean * 90) * ((py - 18) / 150) + Math.sin(t * 0.8 + m.ph) * 3;
+        const a = 0.5 * sn.shafts * (0.5 + 0.5 * Math.sin(t * 2 + m.ph));
+        x.fillStyle = `rgba(255,245,215,${a})`;
+        x.fillRect(Math.round(px), Math.round(py), 1, 1);
+      });
+      x.restore();
+    }
 
     // décor mural
     S.furniture.filter((f) => FUR[f.type].zone === "wall").forEach((f) => Wd.drawDeco(x, f, t, night));
 
-    // objets triés par profondeur
+    // objets triés par profondeur (draw reçoit le contexte : on les dessine aussi dans la passe d'ombre)
     const items = [];
+    const glows = [];
     S.furniture.forEach((f) => {
       const def = FUR[f.type];
       if (def.zone === "wall") return;
       const tb = live && live.tables.get(f.id);
       if (def.station) {
         const active = live && live.agents.some((a) => a.task && a.task.station === f.id && a.task.phase === "cook");
-        items.push({ y: f.y + 0.9, draw: () => Wd.drawStation(x, f, t, active) });
+        items.push({ y: f.y + 0.9, base: (f.y + 1) * T, draw: (c) => Wd.drawStation(c, f, t, active) });
+        if (active) {
+          const col = { fourneau: "255,140,40", grill: "255,90,30", friteuse: "255,210,90", four: "255,140,40", vapeur: "230,240,255", plan: "255,255,255" }[f.type];
+          if (f.type !== "plan") glows.push({ x: f.x * T + 8, y: f.y * T + 2, r: 26 + Math.sin(t * 9 + f.x) * 3, c: col, a: f.type === "vapeur" ? 0.12 : 0.38 });
+          if (f.type !== "plan" && Math.random() < dtReal * 6) puffs.push({ x: f.x * T + 5 + Math.random() * 6, y: f.y * T - 6, life: 1, vx: (Math.random() - 0.5) * 4, smoke: f.type === "grill" });
+        }
       } else if (f.type === "table2" || f.type === "table4") {
-        items.push({ y: f.y + (f.type === "table4" ? 1.4 : 0.5), draw: () => { Wd.drawTable(x, f, tb && tb.dirty); drawPlatesOn(x, f, tb); } });
+        items.push({ y: f.y + (f.type === "table4" ? 1.4 : 0.5), base: (f.y + (f.type === "table4" ? 2 : 1)) * T, draw: (c, sh) => { Wd.drawTable(c, f, !sh && tb && tb.dirty); if (!sh) drawPlatesOn(c, f, tb); } });
         Wd.seatsOf(f).forEach((st) => {
-          if (st.face === "up") items.push({ y: st.y + 0.6, draw: () => Wd.chair(x, st.x * T, st.y * T, "up") });
-          else items.push({ y: st.y + 0.2, draw: () => Wd.chair(x, st.x * T, st.y * T, st.face) });
+          if (st.face === "up") items.push({ y: st.y + 0.6, base: (st.y + 1) * T, draw: (c) => Wd.chair(c, st.x * T, st.y * T, "up") });
+          else items.push({ y: st.y + 0.2, base: (st.y + 1) * T, draw: (c) => Wd.chair(c, st.x * T, st.y * T, st.face) });
         });
-      } else if (f.type === "tabouret") items.push({ y: f.y + 0.2, draw: () => Wd.drawStool(x, f) });
-      else items.push({ y: f.y + def.h - 0.1, draw: () => Wd.drawDeco(x, f, t, night) });
+      } else if (f.type === "tabouret") items.push({ y: f.y + 0.2, base: (f.y + 1) * T, draw: (c) => Wd.drawStool(c, f) });
+      else {
+        items.push({ y: f.y + def.h - 0.1, base: (f.y + def.h) * T, draw: (c) => Wd.drawDeco(c, f, t, night) });
+        if (def.light && night) glows.push({ x: f.x * T + 8, y: f.y * T - (f.type === "lampe" ? 14 : 10), r: 58, c: f.type === "lanterne" ? "255,110,60" : "255,205,130", a: 0.42 });
+        if (f.type === "aquarium") glows.push({ x: f.x * T + 16, y: f.y * T, r: 30, c: "90,180,255", a: night ? 0.3 : 0.12 });
+      }
     });
     if (live) {
-      live.agents.forEach((a) => items.push({ y: a.y + (a.seated ? 0.45 : 0.5), draw: () => Wd.drawPerson(x, a, t) }));
-      // plats posés sur la passe
-      live.passSlots.forEach((tk, i) => { if (tk && tk.status !== "carried") items.push({ y: Wd.PASS_SLOTS[i] + 0.1, draw: () => { Wd.R(x, "#f8f6f1", 10 * T + 2, Wd.PASS_SLOTS[i] * T + 3, 12, 4); x.drawImage(Dish.icon(tk.recipe, 14), 10 * T + 1, Wd.PASS_SLOTS[i] * T - 6, 14, 14); } }); });
-      if (live.barSlot) items.push({ y: 4.1, draw: () => x.drawImage(drinkIcon(live.barSlot.drink), Wd.BAR_X1 * T + 3, 4 * T - 4, 10, 10) });
-      // boisson du client au comptoir
-      live.groups.forEach((g) => { if (g.bar && g.state === "drinking" && g.drinkIcon) items.push({ y: 4.2, draw: () => x.drawImage(g.drinkIcon, g.table.x * T + 3, 4 * T - 4, 10, 10) }); });
+      live.agents.forEach((a) => items.push({ y: a.y + (a.seated ? 0.45 : 0.5), base: Math.round(a.y * T) + 14, person: true, draw: (c) => Wd.drawPerson(c, a, t) }));
+      live.passSlots.forEach((tk, i) => { if (tk && tk.status !== "carried") items.push({ y: Wd.PASS_SLOTS[i] + 0.1, noShadow: true, draw: (c) => { Wd.R(c, "#f8f6f1", 10 * T + 2, Wd.PASS_SLOTS[i] * T + 3, 12, 4); c.drawImage(Dish.icon(tk.recipe, 14), 10 * T + 1, Wd.PASS_SLOTS[i] * T - 6, 14, 14); } }); });
+      if (live.barSlot) items.push({ y: 4.1, noShadow: true, draw: (c) => c.drawImage(drinkIcon(live.barSlot.drink), Wd.BAR_X1 * T + 3, 4 * T - 4, 10, 10) });
+      live.groups.forEach((g) => { if (g.bar && g.state === "drinking" && g.drinkIcon) items.push({ y: 4.2, noShadow: true, draw: (c) => c.drawImage(g.drinkIcon, g.table.x * T + 3, 4 * T - 4, 10, 10) }); });
     }
-    items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
+    items.sort((a, b) => a.y - b.y);
 
-    if (live) {
+    // ---- passe d'ombre : chaque objet est redessiné, aplati et incliné selon le soleil ----
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.globalCompositeOperation = "source-over";
+    sctx.clearRect(0, 0, Wd.W, Wd.H);
+    sctx.imageSmoothingEnabled = false;
+    items.forEach((it) => {
+      if (it.noShadow || it.base == null) return;
+      const B = it.base, k = sn.lean, s = sn.len * (it.person ? 1.1 : 1);
+      // (x, y) -> (x + k·(B − y), B + s·(B − y)) : l'objet se couche sur le sol
+      sctx.setTransform(1, 0, -k, -s, k * B, (1 + s) * B);
+      it.draw(sctx, true);
+    });
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.globalCompositeOperation = "source-in";
+    sctx.fillStyle = night ? "rgb(10,8,30)" : "rgb(40,18,24)";
+    sctx.fillRect(0, 0, Wd.W, Wd.H);
+    x.save();
+    x.globalAlpha = sn.alpha;
+    if (canFilter) x.filter = `blur(${sn.blur}px)`;
+    x.drawImage(shadowCv, 0, 0);
+    x.restore();
+
+    // ---- objets et personnages ----
+    items.forEach((it) => it.draw(x, false));
+
+    // vapeur et fumée des postes actifs
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i];
+      p.life -= dtReal * 0.8;
+      p.y -= dtReal * 14;
+      p.x += p.vx * dtReal + Math.sin(t * 3 + i) * 0.1;
+      if (p.life <= 0) { puffs.splice(i, 1); continue; }
+      const r = 1 + (1 - p.life) * 3;
+      x.fillStyle = p.smoke ? `rgba(90,80,80,${p.life * 0.35})` : `rgba(255,255,255,${p.life * 0.4})`;
+      x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill();
+    }
+    if (puffs.length > 140) puffs.splice(0, puffs.length - 140);
+
+    if (live && live.open) {
       // bulles et barres
       live.groups.forEach((g) => {
         const m = g.members[0];
@@ -858,20 +957,50 @@ window.CFGame = (() => {
         if (a.bubbleT > 0 && a.bubble) Wd.bubble(x, Math.round(a.x * T), Math.round(a.y * T), a.bubble, t);
         if (a.task && a.task.phase === "cook") Wd.bar(x, Math.round(a.x * T) + 1, Math.round(a.y * T) - 16, 14, a.task.ticket.progress, "#ffb43a");
       });
-      // effets
       live.effects.forEach((e) => {
         if (e.kind === "sparkle") for (let i = 0; i < 6; i++) {
           const ang = (i / 6) * Math.PI * 2, r = (0.8 - e.t) * 18;
           Wd.R(x, "#fff6b0", e.x + Math.cos(ang) * r, e.y + Math.sin(ang) * r * 0.6, 2, 2);
         }
       });
-      // lumière
-      const lights = [];
-      S.furniture.forEach((f) => { if (FUR[f.type].light) lights.push({ x: f.x * T + 8, y: f.y * T - 6, r: 46 }); });
-      S.furniture.forEach((f) => { if (f.type === "table4") lights.push({ x: f.x * T + 16, y: (f.y + 1) * T, r: 26 }); });
-      for (let bx = Wd.BAR_X0; bx <= Wd.BAR_X1; bx += 3) lights.push({ x: bx * T + 8, y: 4 * T, r: 30 });
-      Wd.lighting(x, hour, lights);
-      // gains qui montent
+    }
+
+    // ---- lumière : teinte de l'heure, puis halos additifs ----
+    const lights = [];
+    S.furniture.forEach((f) => { if (FUR[f.type].light) lights.push({ x: f.x * T + 8, y: f.y * T - 6, r: 46 }); });
+    S.furniture.forEach((f) => { if (f.type === "table4") lights.push({ x: f.x * T + 16, y: (f.y + 1) * T, r: 26 }); });
+    for (let bx = Wd.BAR_X0; bx <= Wd.BAR_X1; bx += 3) lights.push({ x: bx * T + 8, y: 4 * T, r: 30 });
+    Wd.lighting(x, hour, lights);
+
+    gctx.setTransform(1, 0, 0, 1, 0, 0);
+    gctx.clearRect(0, 0, Wd.W, Wd.H);
+    gctx.globalCompositeOperation = "lighter";
+    glows.forEach((g) => {
+      const gr = gctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r);
+      gr.addColorStop(0, `rgba(${g.c},${g.a})`);
+      gr.addColorStop(0.4, `rgba(${g.c},${g.a * 0.45})`);
+      gr.addColorStop(1, `rgba(${g.c},0)`);
+      gctx.fillStyle = gr;
+      gctx.beginPath(); gctx.arc(g.x, g.y, g.r, 0, Math.PI * 2); gctx.fill();
+    });
+    x.save();
+    x.globalCompositeOperation = "lighter";
+    x.drawImage(glowCv, 0, 0);
+    x.restore();
+
+    // étalonnage chaud et vignettage
+    x.save();
+    const vg = x.createRadialGradient(Wd.W / 2, Wd.H / 2, Wd.H * 0.35, Wd.W / 2, Wd.H / 2, Wd.W * 0.62);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, night ? "rgba(5,3,15,0.5)" : "rgba(30,12,5,0.32)");
+    x.fillStyle = vg;
+    x.fillRect(0, 0, Wd.W, Wd.H);
+    x.globalCompositeOperation = "soft-light";
+    x.fillStyle = night ? "rgba(60,80,160,0.18)" : "rgba(255,190,120,0.16)";
+    x.fillRect(0, 0, Wd.W, Wd.H);
+    x.restore();
+
+    if (live && live.open) {
       x.font = "bold 8px monospace";
       live.floats.forEach((f) => { x.fillStyle = "#000"; x.fillText(f.text, f.x + 1, f.y + 1); x.fillStyle = f.col; x.fillText(f.text, f.x, f.y); });
     }

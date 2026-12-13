@@ -274,6 +274,29 @@ window.CFWorld = (() => {
       R(x, "#5c321d", tx * T, 4 * T + 9, T, 7);
       R(x, "#c9a24a", tx * T, 4 * T + 11, T, 1);
     }
+    // occlusion ambiante : ombre douce au pied des murs et des comptoirs
+    const ao = (x0, y0, w, h, dir) => {
+      const g = dir === "down" ? x.createLinearGradient(0, y0, 0, y0 + h) : dir === "right" ? x.createLinearGradient(x0, 0, x0 + w, 0) : x.createLinearGradient(x0 + w, 0, x0, 0);
+      g.addColorStop(0, "rgba(30,12,8,0.42)");
+      g.addColorStop(1, "rgba(30,12,8,0)");
+      x.fillStyle = g;
+      x.fillRect(x0, y0, w, h);
+    };
+    ao(0, 2 * T, W, 12, "down");                 // mur du fond
+    ao(0, 10 * T, 10 * T, 10, "down");          // cloison de la cuisine
+    ao(11 * T, 2 * T, 8, 8 * T, "right");       // passe
+    ao(BAR_X0 * T, 5 * T, (BAR_X1 - BAR_X0 + 1) * T, 9, "down"); // comptoir du bar
+    ao(5, 0, 8, H, "right");                     // mur gauche
+    ao(W - 13, 0, 8, H, "left");                 // mur droit
+    // reflet du jour sur le parquet sous les fenêtres
+    [12, 16].forEach((wx) => {
+      const g = x.createRadialGradient(wx * T + 16, 2 * T + 6, 2, wx * T + 16, 2 * T + 6, 40);
+      g.addColorStop(0, "rgba(255,240,210,0.16)");
+      g.addColorStop(1, "rgba(255,240,210,0)");
+      x.fillStyle = g;
+      x.fillRect(wx * T - 24, 2 * T, 80, 44);
+    });
+
     // mur du bas avec la porte
     for (let tx = 0; tx < COLS; tx++) {
       if (DOOR.includes(tx)) continue;

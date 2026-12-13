@@ -128,6 +128,22 @@ window.CFDish = (() => {
     { rim: "#eef1ec", well: "#e2e8e1", edge: "#b7c4b5", band: "#4a8a6a" },
   ];
 
+  /* ombre douce (floutée quand le navigateur le permet) */
+  const blurOK = (() => { try { return "filter" in document.createElement("canvas").getContext("2d"); } catch { return false; } })();
+  function softShadow(x, cx, cy, rx, ry, a) {
+    x.save();
+    if (blurOK) x.filter = `blur(${Math.max(2, rx * 0.12)}px)`;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, Math.max(rx, ry));
+    g.addColorStop(0, `rgba(50,25,10,${a})`);
+    g.addColorStop(0.7, `rgba(50,25,10,${a * 0.5})`);
+    g.addColorStop(1, "rgba(50,25,10,0)");
+    x.fillStyle = g;
+    x.beginPath();
+    x.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+    x.fill();
+    x.restore();
+  }
+
   /* ---------- assiettes ---------- */
   function drawPlate(x, kind, pal) {
     // ombre portée
@@ -1044,6 +1060,8 @@ window.CFDish = (() => {
       else drawSaucePool(x, area, sauce, R, true);
     }
     if (area.bowl && !base.look.broth && sauce && sauce.look.broth) drawBroth(x, area, sauce, R);
+    // ombre de contact de la garniture sur l'assiette
+    softShadow(x, area.cx + 5, area.cy + 7, area.rx * (area.bowl ? 0.9 : 0.72), area.ry * (area.bowl ? 0.85 : 0.62), area.bowl ? 0.18 : 0.26);
     let spots;
     if (kind === "deep" && base.look.kind === "flatbread") {
       // curry : nappe de sauce au centre, pain posé sur le bord
@@ -1069,6 +1087,7 @@ window.CFDish = (() => {
         drawVeg(x, v, spot.cx + ox, spot.cy + oy, spot.taco ? 12 : 12, R);
         if (!spot.taco && (!prot || prot.look.kind === "none")) drawVeg(x, v, spot.cx - ox * 0.4, spot.cy - oy * 0.4, 16, R);
       });
+      if (prot && prot.look.kind !== "none" && !spot.taco) softShadow(x, spot.cx + 4, spot.cy + 6, spot.rx * 0.8, spot.ry * 0.7, 0.3);
       if (prot) drawProtein(x, prot, r.tech, spot.taco ? { cx: spot.cx, cy: spot.cy - 3, rx: 14, ry: 5, small: true } : spot, R, sauce);
       if (sauce && (kind === "board" || (!area.bowl && r.tech !== "mijote" && kind !== "deep"))) drawDrizzle(x, spot.cx, spot.cy - 2, spot.taco ? 14 : spot.rx * 0.6, sauce, R);
       if (area.bowl && sauce && !sauce.look.broth && base.look.kind === "rice") drawDrizzle(x, spot.cx, spot.cy - 2, spot.rx * 0.5, sauce, R);
