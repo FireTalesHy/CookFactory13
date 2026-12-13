@@ -113,6 +113,13 @@ window.CFDish = (() => {
   function plateKind(r) {
     const base = ING[r.base] || ING.riz;
     const sauce = ING[r.sauce];
+    const k = base.look.kind;
+    const cheesy = (r.garnitures || []).some((g) => ING[g] && ["melted", "grated", "shavings", "discs"].includes(ING[g].look.kind));
+    if (k === "pizza") return "pizzaboard";
+    if (k === "burger" || k === "sandwich" || k === "baguette") return "board";
+    if (k === "galette") return "plate";
+    if (k === "lasagne" || (r.tech === "roti" && (cheesy || (sauce && sauce.look.creamy)) && ["pdt", "penne", "spaghetti"].includes(r.base))) return "gratin";
+    if (k === "couscous") return "deep";
     if (base.look.broth || (sauce && sauce.look.broth)) return "bowl";
     if (["tortilla", "pita", "naan", "crepes"].includes(r.base) && r.tech !== "mijote") return "board";
     if (r.base === "riz" && (r.legumes || []).length >= 2) return "bowl";
@@ -183,6 +190,34 @@ window.CFDish = (() => {
       return { cx: 100, cy: 104, rx: 66, ry: 34 };
     }
 
+    if (kind === "gratin") {
+      // plat à gratin ovale en céramique, avec ses anses
+      ell(x, 100, 116, 92, 50); x.fillStyle = "#7a2a1a"; x.fill();
+      [[12, 108], [188, 108]].forEach(([hx, hy]) => { ell(x, hx, hy, 12, 8); x.fillStyle = "#8f3420"; x.fill(); ell(x, hx, hy - 1, 8, 4.5); x.fillStyle = "#5a1d10"; x.fill(); });
+      ell(x, 100, 110, 88, 48);
+      const body = x.createLinearGradient(0, 64, 0, 158);
+      body.addColorStop(0, "#d9583a"); body.addColorStop(1, "#9a3420");
+      x.fillStyle = body; x.fill();
+      ell(x, 100, 106, 80, 41); x.fillStyle = "#f6efe2"; x.fill();
+      ell(x, 100, 108, 74, 37);
+      const inner = x.createLinearGradient(0, 72, 0, 144);
+      inner.addColorStop(0, "#d8cbb4"); inner.addColorStop(1, "#efe6d6");
+      x.fillStyle = inner; x.fill();
+      x.strokeStyle = "rgba(255,255,255,0.5)"; x.lineWidth = 2;
+      x.beginPath(); x.ellipse(100, 110, 88, 48, 0, Math.PI * 1.08, Math.PI * 1.45); x.stroke();
+      return { cx: 100, cy: 108, rx: 66, ry: 32, gratin: true };
+    }
+    if (kind === "pizzaboard") {
+      ell(x, 100, 116, 94, 54); x.fillStyle = "#6e4320"; x.fill();
+      ell(x, 100, 110, 94, 54);
+      const g = x.createLinearGradient(0, 56, 0, 164);
+      g.addColorStop(0, "#c48a52"); g.addColorStop(1, "#8f5a2e");
+      x.fillStyle = g; x.fill();
+      x.strokeStyle = "rgba(90,50,20,0.25)"; x.lineWidth = 1;
+      for (let i = 1; i < 6; i++) { ell(x, 100, 110, 94 - i * 14, 54 - i * 8); x.stroke(); }
+      roundRect(x, 176, 100, 26, 12, 6); x.fillStyle = "#8f5a2e"; x.fill();
+      return { cx: 100, cy: 106, rx: 76, ry: 42, pizza: true };
+    }
     if (kind === "bowl") {
       // corps du bol
       const body = x.createLinearGradient(0, 96, 0, 168);
@@ -548,6 +583,110 @@ window.CFDish = (() => {
         }
         return [{ cx, cy: cy - 4, rx: area.rx * 0.5, ry: area.ry * 0.45 }];
       }
+      case "couscous": {
+        const rx = area.rx * 0.85, ry = area.ry * 0.8;
+        ell(x, cx, cy, rx, ry);
+        const g = x.createRadialGradient(cx - 10, cy - 10, 2, cx, cy, rx);
+        g.addColorStop(0, shade(L.color, 0.3)); g.addColorStop(1, shade(L.color, -0.15));
+        x.fillStyle = g; x.fill();
+        for (let i = 0; i < 420; i++) {
+          const a = R() * TAU, d = Math.sqrt(R());
+          x.fillStyle = R() < 0.5 ? shade(L.color, 0.35) : shade(L.color, -0.2);
+          x.fillRect(cx + Math.cos(a) * rx * d * 0.95, cy + Math.sin(a) * ry * d * 0.95, 1.2, 1.2);
+        }
+        return [{ cx, cy: cy - 4, rx: rx * 0.6, ry: ry * 0.55 }];
+      }
+      case "soup": {
+        drawBroth(x, area, sauce && sauce.id !== "nosauce" ? sauce : { id: "x", look: { color: L.color } }, R);
+        if (area.gratinee) {
+          // soupe à l'oignon : croûton recouvert de fromage gratiné qui déborde sur le bol
+          blob(x, cx, cy, area.rx * 0.95, 24, 0.12, R);
+          const g = x.createRadialGradient(cx - 12, cy - 10, 3, cx, cy, area.rx);
+          g.addColorStop(0, "#f7d27a"); g.addColorStop(0.55, "#dc9a3e"); g.addColorStop(1, "#8f4a16");
+          x.fillStyle = g; x.fill();
+          for (let i = 0; i < 60; i++) { const a = R() * TAU, d = Math.sqrt(R()); ell(x, cx + Math.cos(a) * area.rx * d * 0.85, cy + Math.sin(a) * area.ry * d * 0.85, 1.5 + R() * 4, 1 + R() * 2.5); x.fillStyle = R() < 0.5 ? "rgba(90,35,8,0.55)" : "rgba(255,238,180,0.6)"; x.fill(); }
+          gloss(x, cx - 14, cy - 10, area.rx * 0.4, area.ry * 0.3, 0.35);
+          return [];
+        }
+        return [{ cx, cy: cy - 2, rx: area.rx * 0.5, ry: area.ry * 0.5 }];
+      }
+      case "penne": {
+        const rx = area.rx * 0.8, ry = area.ry * 0.75;
+        const tint = sauce && sauce.id !== "nosauce" && !sauce.look.creamy ? mix(L.color, sauce.look.color, 0.45) : sauce && sauce.look.creamy ? mix(L.color, sauce.look.color, 0.4) : L.color;
+        for (let i = 0; i < 34; i++) {
+          const a = R() * TAU, d = Math.sqrt(R());
+          const px = cx + Math.cos(a) * rx * d, py = cy + Math.sin(a) * ry * d;
+          x.save(); x.translate(px, py); x.rotate(R() * Math.PI);
+          roundRect(x, -9, -3.6, 18, 7.2, 2.5);
+          const g = x.createLinearGradient(0, -4, 0, 4);
+          g.addColorStop(0, shade(tint, 0.25)); g.addColorStop(1, shade(tint, -0.25));
+          x.fillStyle = g; x.fill();
+          x.strokeStyle = "rgba(120,80,20,0.35)"; x.lineWidth = 0.6;
+          for (let k = -6; k <= 6; k += 3) { x.beginPath(); x.moveTo(k, -3.4); x.lineTo(k + 2, 3.4); x.stroke(); }
+          ell(x, 9, 0, 1.6, 3.4); x.fillStyle = shade(tint, -0.45); x.fill();
+          x.restore();
+        }
+        return [{ cx, cy: cy - 4, rx: rx * 0.55, ry: ry * 0.5 }];
+      }
+      case "gnocchi": {
+        const rx = area.rx * 0.78, ry = area.ry * 0.72;
+        for (let i = 0; i < 24; i++) {
+          const a = R() * TAU, d = Math.sqrt(R());
+          const px = cx + Math.cos(a) * rx * d, py = cy + Math.sin(a) * ry * d;
+          x.save(); x.translate(px, py); x.rotate(R() * 0.8 - 0.4);
+          ell(x, 0, 0, 7, 5);
+          const g = x.createRadialGradient(-2, -2, 0.5, 0, 0, 8);
+          g.addColorStop(0, shade(L.color, 0.3)); g.addColorStop(1, shade(L.color, -0.2));
+          x.fillStyle = g; x.fill();
+          x.strokeStyle = "rgba(150,110,50,0.5)"; x.lineWidth = 0.7;
+          for (let k = -4; k <= 4; k += 2) { x.beginPath(); x.moveTo(k, -4); x.quadraticCurveTo(k + 1, 0, k, 4); x.stroke(); }
+          x.restore();
+        }
+        return [{ cx, cy: cy - 4, rx: rx * 0.55, ry: ry * 0.5 }];
+      }
+      case "lasagne": {
+        // une part de lasagnes : dessus gratiné et tranche en couches
+        const X0 = cx - 40, Y0 = cy - 22, Wd = 80, Hd = 34, depth = 22;
+        const layers = ["#f1d48a", "#8a3a1e", "#f7f0de", "#f1d48a", "#8a3a1e", "#f7f0de", "#f1d48a"];
+        layers.forEach((c, i) => { x.fillStyle = c; x.fillRect(X0, Y0 + Hd + i * (depth / layers.length), Wd, depth / layers.length + 0.5); });
+        x.fillStyle = "rgba(0,0,0,0.15)"; x.fillRect(X0, Y0 + Hd + depth - 3, Wd, 3);
+        x.beginPath(); x.moveTo(X0, Y0 + Hd); x.lineTo(X0 + 10, Y0); x.lineTo(X0 + Wd + 10, Y0); x.lineTo(X0 + Wd, Y0 + Hd); x.closePath();
+        const g = x.createLinearGradient(0, Y0, 0, Y0 + Hd);
+        g.addColorStop(0, "#e9a84a"); g.addColorStop(1, "#c8782a");
+        x.fillStyle = g; x.fill();
+        for (let i = 0; i < 26; i++) { ell(x, X0 + 8 + R() * (Wd - 4), Y0 + 4 + R() * (Hd - 8), 2 + R() * 3, 1.4 + R() * 2); x.fillStyle = R() < 0.5 ? "rgba(120,50,10,0.45)" : "rgba(255,220,150,0.5)"; x.fill(); }
+        return [{ cx: cx + 5, cy: Y0 + Hd / 2, rx: 30, ry: 10, top: true }];
+      }
+      case "pizza": {
+        const rx = area.rx * 0.98, ry = area.ry * 0.98;
+        blob(x, cx, cy + 3, rx, 22, 0.05, R); x.fillStyle = shade(L.color, -0.35); x.fill();
+        blob(x, cx, cy, rx, 22, 0.05, R);
+        const g = x.createRadialGradient(cx, cy, rx * 0.7, cx, cy - 4, rx);
+        g.addColorStop(0, shade(L.color, 0.15)); g.addColorStop(0.75, shade(L.color, 0.05)); g.addColorStop(1, shade(L.color, -0.2));
+        x.fillStyle = g; x.fill();
+        // cornicione : bulles et taches « léopard »
+        for (let i = 0; i < 40; i++) { const a = R() * TAU; const k = 0.86 + R() * 0.1; ell(x, cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k, 1.5 + R() * 3.5, 1.2 + R() * 2.2); x.fillStyle = R() < 0.7 ? "rgba(50,22,8,0.7)" : "rgba(255,240,200,0.6)"; x.fill(); }
+        const sc = sauce && sauce.id !== "nosauce" ? sauce.look.color : "#c62828";
+        blob(x, cx, cy, rx * 0.8, 26, 0.12, R);
+        const sg = x.createRadialGradient(cx - 10, cy - 8, 2, cx, cy, rx * 0.8);
+        sg.addColorStop(0, shade(sc, 0.15)); sg.addColorStop(1, shade(sc, -0.15));
+        x.fillStyle = sg; x.fill();
+        return [{ cx, cy, rx: rx * 0.55, ry: ry * 0.55, pizza: true }];
+      }
+      case "galette": {
+        x.save(); x.translate(cx, cy);
+        x.beginPath(); x.moveTo(-50, -2); x.lineTo(0, -30); x.lineTo(50, -2); x.lineTo(0, 26); x.closePath();
+        const g = x.createLinearGradient(0, -30, 0, 26);
+        g.addColorStop(0, shade(L.color, 0.15)); g.addColorStop(1, shade(L.color, -0.15));
+        x.fillStyle = g; x.fill();
+        for (let i = 0; i < 40; i++) { ell(x, (R() - 0.5) * 80, (R() - 0.5) * 40, 1.5 + R() * 3, 1 + R() * 2); x.fillStyle = R() < 0.6 ? "rgba(70,35,10,0.45)" : "rgba(220,170,110,0.4)"; x.fill(); }
+        // fenêtre centrale (bords repliés)
+        x.beginPath(); x.moveTo(-26, -2); x.lineTo(0, -16); x.lineTo(26, -2); x.lineTo(0, 12); x.closePath();
+        x.fillStyle = "#f6e3a8"; x.fill();
+        x.strokeStyle = shade(L.color, -0.35); x.lineWidth = 1.5; x.stroke();
+        x.restore();
+        return [{ cx, cy: cy - 2, rx: 18, ry: 9 }];
+      }
       case "pancakes": {
         for (let i = 0; i < 4; i++) {
           ell(x, cx - 42, cy + 10 - i * 3, 22, 13);
@@ -590,8 +729,138 @@ window.CFDish = (() => {
     x.restore();
   }
 
+  /* ---------- plats « montés » : sandwich, burger, baguette ---------- */
+  function fillingColors(r) {
+    const out = [];
+    const p = ING[r.proteine];
+    if (p && p.look.kind !== "none") out.push(p.look.kind === "egg" ? "#fff3c4" : techColor(p.look, r.tech));
+    (r.legumes || []).forEach((v) => ING[v] && out.push(ING[v].look.color || "#5fae3c"));
+    (r.garnitures || []).forEach((g) => ING[g] && ING[g].look.color && out.push(ING[g].look.color));
+    const s = ING[r.sauce];
+    if (s && s.id !== "nosauce") out.splice(1, 0, s.look.color);
+    if (!out.length) out.push("#5fae3c");
+    return out;
+  }
+  function drawSandwich(x, r, area, R) {
+    const L = ING[r.base].look;
+    const cols = fillingColors(r);
+    const garn = (r.garnitures || []).map((g) => ING[g]).filter(Boolean);
+    const toasted = r.tech === "roti" || r.tech === "grille";
+    const gratine = toasted && (r.sauce === "bechamel" || garn.some((g) => ["grated", "melted"].includes(g.look.kind)));
+    const egg = (r.garnitures || []).includes("oeufmollet");
+    // un demi-sandwich triangulaire en vue 3/4 : face du dessus + tranche avant en couches
+    const half = (ox, oy, rot, flip) => {
+      x.save(); x.translate(ox, oy); x.rotate(rot); if (flip) x.scale(-1, 1);
+      const w = 92, h = 70;
+      const T = 14 + cols.length * 5;              // épaisseur
+      // tranche (face coupée), en couches
+      x.save();
+      x.beginPath(); x.moveTo(-w / 2, 0); x.lineTo(w / 2, 0); x.lineTo(w / 2, T); x.lineTo(-w / 2, T); x.closePath(); x.clip();
+      let y = T;
+      const band = (c, hh, wave) => {
+        x.beginPath(); x.moveTo(-w / 2, y);
+        for (let k = 0; k <= 10; k++) x.lineTo(-w / 2 + (k / 10) * w, y - hh + (wave ? Math.sin(k * 1.7 + R() * 2) * 1.4 : 0));
+        x.lineTo(w / 2, y); x.closePath(); x.fillStyle = c; x.fill(); y -= hh;
+      };
+      band(L.color, 7);
+      cols.forEach((c) => band(c, 5, true));
+      band(L.color, 7 + 2);
+      x.fillStyle = "rgba(0,0,0,0.12)"; x.fillRect(-w / 2, T - 2, w, 2);
+      for (let k = 0; k < 40; k++) { x.fillStyle = "rgba(190,150,90,0.35)"; x.fillRect(-w / 2 + R() * w, R() * T, 1.2, 1.2); }
+      x.restore();
+      x.strokeStyle = L.crust; x.lineWidth = 3;
+      x.beginPath(); x.moveTo(-w / 2, 0); x.lineTo(-w / 2, T); x.stroke();
+      // face du dessus (triangle), avec croûte
+      x.beginPath(); x.moveTo(-w / 2, 0); x.lineTo(w / 2, 0); x.lineTo(-w / 2 + 8, -h); x.closePath();
+      x.fillStyle = L.crust; x.fill();
+      x.beginPath(); x.moveTo(-w / 2 + 5, -2); x.lineTo(w / 2 - 9, -2); x.lineTo(-w / 2 + 11, -h + 11); x.closePath();
+      const top = x.createLinearGradient(-w / 2, -h, w / 2, 0);
+      if (gratine) { top.addColorStop(0, "#f2c56a"); top.addColorStop(1, "#c9832e"); }
+      else if (toasted) { top.addColorStop(0, "#f0c98a"); top.addColorStop(1, "#d39a55"); }
+      else { top.addColorStop(0, shade(L.color, 0.18)); top.addColorStop(1, shade(L.color, -0.05)); }
+      x.fillStyle = top; x.fill();
+      if (gratine) for (let k = 0; k < 26; k++) { ell(x, -w / 2 + 14 + R() * 40, -6 - R() * (h - 26), 1.5 + R() * 3, 1 + R() * 2); x.fillStyle = R() < 0.5 ? "rgba(120,50,10,0.45)" : "rgba(255,236,170,0.6)"; x.fill(); }
+      else if (toasted) { x.save(); x.clip(); x.strokeStyle = "rgba(110,55,15,0.35)"; x.lineWidth = 4; for (let k = -2; k < 5; k++) { x.beginPath(); x.moveTo(-w / 2 + k * 18, 0); x.lineTo(-w / 2 + k * 18 + 40, -h); x.stroke(); } x.restore(); }
+      else for (let k = 0; k < 50; k++) { x.fillStyle = "rgba(200,165,110,0.35)"; x.fillRect(-w / 2 + 10 + R() * 50, -6 - R() * (h - 20), 1.3, 1.3); }
+      x.restore();
+    };
+    half(area.cx - 24, area.cy + 8, -0.06, false);
+    half(area.cx + 30, area.cy + 30, 0.05, true);
+    if (egg) drawSoftEgg(x, area.cx - 30, area.cy - 24, 1.25);
+  }
+  function drawBurger(x, r, area, R) {
+    x.save(); x.translate(area.cx, area.cy + 10); x.scale(1.35, 1.35); x.translate(-area.cx, -area.cy - 10);
+    drawBurgerInner(x, r, area, R);
+    x.restore();
+  }
+  function drawBurgerInner(x, r, area, R) {
+    const cx = area.cx, base = area.cy + 26;
+    const p = ING[r.proteine];
+    const bun = ING[r.base].look.color;
+    // pain du bas
+    ell(x, cx, base, 44, 12); x.fillStyle = shade(bun, -0.2); x.fill();
+    ell(x, cx, base - 4, 44, 11); x.fillStyle = "#f3d9a8"; x.fill();
+    // steak (ou poulet pané)
+    const pc = p && p.look.kind !== "none" ? techColor(p.look, r.tech) : "#6b3f22";
+    ell(x, cx, base - 10, 46, 11); x.fillStyle = shade(pc, -0.3); x.fill();
+    ell(x, cx, base - 13, 45, 10);
+    const pg = x.createLinearGradient(0, base - 24, 0, base - 3);
+    pg.addColorStop(0, shade(pc, 0.1)); pg.addColorStop(1, shade(pc, -0.25));
+    x.fillStyle = pg; x.fill();
+    if (r.tech === "frit") crumb(x, cx, base - 13, 30, pc, R);
+    else for (let i = 0; i < 30; i++) { ell(x, cx + (R() - 0.5) * 80, base - 13 + (R() - 0.5) * 12, 1.5, 1); x.fillStyle = "rgba(40,15,5,0.5)"; x.fill(); }
+    // fromage fondu
+    const cheese = (r.garnitures || []).map((g) => ING[g]).find((g) => g && g.look.kind === "melted");
+    let top = base - 20;
+    if (cheese) {
+      x.fillStyle = cheese.look.color;
+      x.beginPath(); x.moveTo(cx - 44, top); x.lineTo(cx + 44, top - 2);
+      for (let k = 0; k < 5; k++) { const px = cx + 40 - k * 20; x.lineTo(px, top + 6 + (k % 2) * 7); x.lineTo(px - 10, top + 2); }
+      x.lineTo(cx - 44, top + 3); x.closePath(); x.fill();
+      top -= 3;
+    }
+    // tomate et sauce
+    if ((r.legumes || []).includes("tomate")) { ell(x, cx, top - 2, 38, 6); x.fillStyle = "#e3342f"; x.fill(); ell(x, cx, top - 3, 32, 4); x.fillStyle = "#ff6b5b"; x.fill(); top -= 6; }
+    (r.legumes || []).filter((v) => v !== "tomate").forEach((v) => { x.fillStyle = ING[v].look.color; for (let k = 0; k < 8; k++) { ell(x, cx - 36 + k * 10, top - 1, 6, 3); x.fill(); } top -= 4; });
+    const s = ING[r.sauce];
+    if (s && s.id !== "nosauce") { x.fillStyle = s.look.color; for (let k = 0; k < 6; k++) { ell(x, cx - 30 + k * 12, top, 7, 3); x.fill(); } }
+    // pain du haut, brillant et sésame
+    x.beginPath(); x.ellipse(cx, top - 4, 46, 30, 0, Math.PI, 0); x.closePath();
+    const bg = x.createRadialGradient(cx - 14, top - 26, 4, cx, top - 6, 50);
+    bg.addColorStop(0, shade(bun, 0.35)); bg.addColorStop(0.6, bun); bg.addColorStop(1, shade(bun, -0.3));
+    x.fillStyle = bg; x.fill();
+    for (let i = 0; i < 22; i++) { const a = Math.PI + 0.25 + R() * (Math.PI - 0.5), d = 0.3 + R() * 0.6; ell(x, cx + Math.cos(a) * 42 * d, top - 4 + Math.sin(a) * 26 * d, 1.6, 0.9, R() * 3); x.fillStyle = "#fbf1d6"; x.fill(); }
+    gloss(x, cx - 12, top - 22, 22, 9, 0.45);
+  }
+  function drawBaguette(x, r, area, R) {
+    const L = ING[r.base].look;
+    const cols = fillingColors(r);
+    x.save(); x.translate(area.cx, area.cy + 4); x.rotate(-0.22);
+    // dessous
+    roundRect(x, -78, -10, 156, 20, 10); x.fillStyle = shade(L.color, -0.12); x.fill(); roundRect(x, -74, -10, 148, 6, 3); x.fillStyle = L.crumb; x.fill();
+    // garnitures qui dépassent
+    cols.forEach((c, i) => { x.fillStyle = c; roundRect(x, -76 + (i % 2) * 3, -12 - i * 5, 152 - (i % 2) * 6, 9, 4.5); x.fill(); x.fillStyle = "rgba(255,255,255,0.18)"; x.fillRect(-70, -12 - i * 5, 140, 1.2); });
+    // légumes en bâtonnets et herbes qui dépassent (bánh mì, hot-dog garni)
+    (r.legumes || []).forEach((v, i) => {
+      const c = ING[v] && ING[v].look.color; if (!c) return;
+      for (let k = 0; k < 4; k++) { x.save(); x.translate(-60 + k * 38 + i * 9, -14 - cols.length * 2.5); x.rotate(-0.25 + R() * 0.5); roundRect(x, -2, -12, 4, 18, 2); x.fillStyle = c; x.fill(); x.restore(); }
+    });
+    (r.garnitures || []).filter((g) => ING[g] && ING[g].look.kind === "herb").forEach((g) => {
+      for (let k = 0; k < 5; k++) leaf(x, -58 + k * 28 + R() * 8, -20 - cols.length * 4, 5, -1.2 + R() * 0.8, ING[g].look.color);
+    });
+    // dessus avec grignes
+    x.beginPath(); x.ellipse(0, -14 - cols.length * 5, 78, 18, 0, Math.PI, 0); x.closePath();
+    const g = x.createLinearGradient(0, -40, 0, -10);
+    g.addColorStop(0, shade(L.color, 0.2)); g.addColorStop(1, shade(L.color, -0.15));
+    x.fillStyle = g; x.fill();
+    for (let k = -3; k <= 3; k++) { x.save(); x.translate(k * 20, -24 - cols.length * 5); x.rotate(-0.5); ell(x, 0, 0, 9, 2.5); x.fillStyle = L.crumb; x.fill(); x.restore(); }
+    gloss(x, -20, -28 - cols.length * 5, 40, 6, 0.35);
+    x.restore();
+  }
+
   /* ---------- protéines ---------- */
-  function drawProtein(x, p, tech, spot, R, sauce) {
+  function drawProtein(x, p, tech, spot0, R, sauce) {
+    let spot = spot0;
     if (!p || p.look.kind === "none") return;
     const L = p.look;
     const col = tech === "mijote" && sauce && sauce.id !== "nosauce" ? mix(techColor(L, tech), sauce.look.color, 0.35) : techColor(L, tech);
@@ -604,6 +873,7 @@ window.CFDish = (() => {
     let kindDraw = L.kind;
     if ((tech === "mijote" && kindDraw !== "chashu" || spot.small) && ["slices", "chops", "duck", "chashu"].includes(kindDraw)) kindDraw = "chunks";
     if (tech === "cru" && kindDraw === "tuna") kindDraw = "cubes";
+    if (kindDraw === "lardons") { kindDraw = "cubes"; spot = { ...spot, small: true }; }
     switch (kindDraw) {
       case "chunks":
       case "cubes": {
@@ -736,6 +1006,41 @@ window.CFDish = (() => {
         }
         break;
       }
+      case "ham": {
+        for (let i = 0; i < 3; i++) {
+          piece(() => {
+            x.translate(cx - 16 + i * 16, cy + (i % 2) * 3);
+            x.rotate(-0.3 + i * 0.3);
+            x.beginPath();
+            for (let k = 0; k <= 12; k++) { const a = (k / 12) * TAU; const rr = 13 + Math.sin(k * 2.3) * 2; k ? x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.6) : x.moveTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.6); }
+            x.closePath();
+            x.fillStyle = "#fbe8e0"; x.fill();
+            x.beginPath(); x.ellipse(0, 0, 11, 6.5, 0, 0, TAU);
+            const g = x.createRadialGradient(-3, -2, 1, 0, 0, 12);
+            g.addColorStop(0, shade(col, 0.2)); g.addColorStop(1, shade(col, -0.15));
+            x.fillStyle = g; x.fill();
+            gloss(x, -2, -2, 7, 3, 0.4);
+          });
+        }
+        break;
+      }
+      case "sausage": {
+        const n = L.thin ? 4 : 3;
+        for (let i = 0; i < n; i++) {
+          piece(() => {
+            x.translate(cx - (n - 1) * 8 + i * 16, cy + (i % 2) * 4);
+            x.rotate(0.5 + i * 0.12);
+            const w = L.thin ? 4.5 : 6.5;
+            roundRect(x, -20, -w, 40, w * 2, w);
+            const g = x.createLinearGradient(0, -w, 0, w);
+            g.addColorStop(0, shade(col, 0.25)); g.addColorStop(1, shade(col, -0.3));
+            x.fillStyle = g; x.fill();
+            if (marks) { x.save(); roundRect(x, -20, -w, 40, w * 2, w); x.clip(); grillMarks(x, 0, 0, 16); x.restore(); }
+            gloss(x, -4, -w * 0.4, 14, w * 0.35, 0.5);
+          });
+        }
+        break;
+      }
       case "shrimp": {
         for (let i = 0; i < 5; i++) {
           const px = cx - 26 + i * 13, py = cy + (i % 2 ? -4 : 3);
@@ -851,7 +1156,7 @@ window.CFDish = (() => {
   /* ---------- légumes ---------- */
   function drawVeg(x, v, cx, cy, spread, R) {
     const L = v.look;
-    const n = { tomato: 5, rings: 4, strips: 7, mushroom: 5, rounds: 5, avocado: 1, julienne: 12, broccoli: 4, wilted: 6, kernels: 22, shreds: 16, beans: 18, cubes2: 7 }[L.kind] || 5;
+    const n = { olives: 7, peas: 16, tomato: 5, rings: 4, strips: 7, mushroom: 5, rounds: 5, avocado: 1, julienne: 12, broccoli: 4, wilted: 6, kernels: 22, shreds: 16, beans: 18, cubes2: 7 }[L.kind] || 5;
     const pos = () => [cx + (R() - 0.5) * spread * 2, cy + (R() - 0.5) * spread * 1.2];
     if (L.kind === "avocado") {
       x.save();
@@ -944,6 +1249,19 @@ window.CFDish = (() => {
           ell(x, -0.8, -0.6, 0.9, 0.5); x.fillStyle = "rgba(255,255,255,0.35)"; x.fill();
           break;
         }
+        case "olives": {
+          ell(x, 0, 0, 3.6, 2.8); x.fillStyle = L.color; x.fill();
+          ell(x, -0.8, -0.2, 1.2, 0.9); x.fillStyle = "#8a6a7a"; x.fill();
+          ell(x, -1.4, -1.2, 1, 0.5); x.fillStyle = "rgba(255,255,255,0.5)"; x.fill();
+          break;
+        }
+        case "peas": {
+          x.beginPath(); x.arc(0, 0, 2.6, 0, TAU);
+          const g = x.createRadialGradient(-0.8, -0.8, 0.3, 0, 0, 2.8);
+          g.addColorStop(0, "#b8e37a"); g.addColorStop(1, L.color);
+          x.fillStyle = g; x.fill();
+          break;
+        }
         case "cubes2": {
           x.fillStyle = shade(L.color, -0.15); x.fillRect(-4, -3, 8, 7);
           x.fillStyle = L.color; x.fillRect(-4, -4, 8, 6);
@@ -1034,6 +1352,48 @@ window.CFDish = (() => {
         break;
       }
       case "softegg": drawSoftEgg(x, cx + spread * 0.45, cy - 2, 1); break;
+      case "melted":
+        for (let i = 0; i < 5; i++) {
+          const [px, py] = pos();
+          blob(x, px, py, 9 + R() * 4, 9, 0.5, R);
+          const g = x.createRadialGradient(px - 2, py - 2, 1, px, py, 12);
+          g.addColorStop(0, shade(L.color, 0.3)); g.addColorStop(0.7, L.color); g.addColorStop(1, shade(L.color, -0.25));
+          x.fillStyle = g; x.fill();
+          ell(x, px + 1, py + 6, 2, 4); x.fillStyle = L.color; x.fill();
+          gloss(x, px - 2, py - 2, 5, 2.5, 0.6);
+        }
+        break;
+      case "discs":
+        if (area && area.pizza) {
+          for (let i = 0; i < 7; i++) {
+            const [px, py] = pos();
+            blob(x, px, py, 8 + R() * 5, 10, 0.35, R);
+            const g = x.createRadialGradient(px - 2, py - 2, 1, px, py, 12);
+            g.addColorStop(0, "#ffffff"); g.addColorStop(0.7, "#f8f1dc"); g.addColorStop(1, "#e6c98e");
+            x.fillStyle = g; x.fill();
+            ell(x, px + 3, py + 2, 2, 1.2); x.fillStyle = "rgba(200,140,60,0.5)"; x.fill();
+          }
+          break;
+        }
+        for (let i = 0; i < 6; i++) {
+          const [px, py] = pos();
+          ell(x, px, py, 8, 6); x.fillStyle = "#e9e2cf"; x.fill();
+          ell(x, px, py - 0.8, 7.5, 5.4);
+          const g = x.createRadialGradient(px - 2, py - 2, 1, px, py, 8);
+          g.addColorStop(0, "#ffffff"); g.addColorStop(1, L.color);
+          x.fillStyle = g; x.fill();
+        }
+        break;
+      case "feta":
+        for (let i = 0; i < 6; i++) {
+          const [px, py] = pos();
+          x.save(); x.translate(px, py); x.rotate(R() * 0.6);
+          x.fillStyle = "#dcd6c4"; x.fillRect(-5, -3, 10, 8);
+          x.fillStyle = L.color; x.fillRect(-5, -5, 10, 7);
+          for (let k = 0; k < 4; k++) { x.fillStyle = "rgba(180,170,150,0.6)"; x.fillRect(-4 + R() * 8, -4 + R() * 5, 1, 1); }
+          x.restore();
+        }
+        break;
       case "pomegranate":
         for (let i = 0; i < 16; i++) {
           const [px, py] = pos();
@@ -1055,13 +1415,22 @@ window.CFDish = (() => {
     const sauce = ING[r.sauce] && r.sauce !== "nosauce" ? ING[r.sauce] : null;
     const prot = ING[r.proteine];
 
-    if (sauce && !area.bowl && kind !== "board" && !(base.look.kind === "risotto" && sauce.look.creamy)) {
+    const assembled = ["sandwich", "burger", "baguette", "pizza", "lasagne", "galette", "soup"].includes(base.look.kind);
+    if (sauce && !assembled && !area.bowl && !area.gratin && kind !== "board" && !(base.look.kind === "risotto" && sauce.look.creamy)) {
       if (r.tech === "mijote" || kind === "deep") drawSaucePool(x, area, sauce, R, false);
       else drawSaucePool(x, area, sauce, R, true);
     }
     if (area.bowl && !base.look.broth && sauce && sauce.look.broth) drawBroth(x, area, sauce, R);
     // ombre de contact de la garniture sur l'assiette
     softShadow(x, area.cx + 5, area.cy + 7, area.rx * (area.bowl ? 0.9 : 0.72), area.ry * (area.bowl ? 0.85 : 0.62), area.bowl ? 0.18 : 0.26);
+    const bk = base.look.kind;
+    if (bk === "soup" && r.tech === "roti" && (r.garnitures || []).some((g) => ING[g] && ["grated", "melted"].includes(ING[g].look.kind))) area.gratinee = true;
+    if (bk === "sandwich" || bk === "burger" || bk === "baguette") {
+      if (bk === "sandwich") drawSandwich(x, r, area, R);
+      else if (bk === "burger") drawBurger(x, r, area, R);
+      else drawBaguette(x, r, area, R);
+      return { seed, area, hot: (D.TECHNIQUES.find((t) => t.id === r.tech) || {}).hot && bk !== "sandwich", kind };
+    }
     let spots;
     if (kind === "deep" && base.look.kind === "flatbread") {
       // curry : nappe de sauce au centre, pain posé sur le bord
@@ -1078,6 +1447,43 @@ window.CFDish = (() => {
     } else spots = drawBase(x, base, area, R, kind, sauce || ING.miso);
 
     const legs = (r.legumes || []).map((id) => ING[id]).filter(Boolean);
+    if (area.gratin && bk !== "lasagne") {
+      // croûte dorée qui recouvre le plat, quelques morceaux qui dépassent
+      blob(x, area.cx, area.cy, area.rx * 0.98, 20, 0.06, R);
+      const cg = x.createRadialGradient(area.cx - 14, area.cy - 10, 4, area.cx, area.cy, area.rx);
+      cg.addColorStop(0, "#f2c56a"); cg.addColorStop(0.6, "#d9953a"); cg.addColorStop(1, "#9a5a1e");
+      x.fillStyle = cg; x.fill();
+      for (let i = 0; i < 46; i++) { const a = R() * TAU, d = Math.sqrt(R()); ell(x, area.cx + Math.cos(a) * area.rx * d * 0.9, area.cy + Math.sin(a) * area.ry * d * 0.9, 1.5 + R() * 4, 1 + R() * 2.5); x.fillStyle = R() < 0.55 ? "rgba(110,45,10,0.5)" : "rgba(255,235,170,0.55)"; x.fill(); }
+      if (base.look.kind === "potatoes") {
+        for (let i = 0; i < 9; i++) {
+          const a = R() * TAU, d = 0.3 + R() * 0.6;
+          const px = area.cx + Math.cos(a) * area.rx * d * 0.85, py = area.cy + Math.sin(a) * area.ry * d * 0.85;
+          x.save(); x.translate(px, py); x.rotate(R() * 3);
+          ell(x, 0, 0, 9, 5.5); x.fillStyle = "#e9b553"; x.fill();
+          ell(x, -1, -1, 7, 3.8); x.fillStyle = "#f6d58a"; x.fill();
+          x.fillStyle = "rgba(140,70,20,0.45)"; x.fillRect(-6, 3, 12, 1.5);
+          x.restore();
+        }
+      }
+      if ((r.garnitures || []).includes("reblochon")) {
+        // deux demi-reblochons posés croûte vers le haut, qui coulent sur le gratin
+        [[-18, -4, -0.25], [20, 4, 0.3]].forEach(([dx, dy, rot]) => {
+          x.save(); x.translate(area.cx + dx, area.cy + dy); x.rotate(rot);
+          blob(x, 0, 6, 26, 14, 0.25, R);
+          x.fillStyle = "rgba(250,236,190,0.95)"; x.fill();   // coulure
+          x.beginPath(); x.ellipse(0, 0, 20, 11, 0, Math.PI, 0); x.closePath();
+          const rind = x.createLinearGradient(0, -11, 0, 2);
+          rind.addColorStop(0, "#e8b878"); rind.addColorStop(1, "#c98a4a");
+          x.fillStyle = rind; x.fill();
+          for (let k = 0; k < 14; k++) { ell(x, (R() - 0.5) * 34, -2 - R() * 8, 1.2, 0.8); x.fillStyle = "rgba(255,245,225,0.7)"; x.fill(); }
+          x.fillStyle = "#fff6d6"; x.fillRect(-20, -1, 40, 3);   // tranche crémeuse
+          gloss(x, -6, -6, 8, 2.5, 0.5);
+          x.restore();
+        });
+      }
+      gloss(x, area.cx - 18, area.cy - 10, area.rx * 0.5, area.ry * 0.4, 0.3);
+      spots = [{ cx: area.cx, cy: area.cy, rx: area.rx * 0.6, ry: area.ry * 0.5, small: true }];
+    }
     spots.forEach((spot, si) => {
       // légumes autour, protéine au centre
       legs.forEach((v, i) => {

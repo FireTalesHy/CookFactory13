@@ -52,6 +52,24 @@ window.CFGame = (() => {
     return D.LEGENDS.find((l) =>
       l.need.base === r.base && l.need.proteine === r.proteine && l.need.tech === r.tech && l.need.sauce === r.sauce && l.need.items.every((i) => has.has(i)));
   }
+  // Répertoire : les 60 classiques. La correspondance la plus précise (le plus d'éléments requis) l'emporte.
+  function matchClassic(r) {
+    const has = new Set(itemsOf(r));
+    const ok = D.CLASSICS.filter((c) =>
+      c.need.base === r.base && c.need.proteine === r.proteine && c.need.tech === r.tech && c.need.sauce === r.sauce && c.need.items.every((i) => has.has(i)));
+    return ok.sort((a, b) => b.need.items.length - a.need.items.length)[0] || null;
+  }
+  function classicCloseness(r) {
+    const has = new Set(itemsOf(r));
+    let best = null, score = 0;
+    D.CLASSICS.forEach((c) => {
+      if (S && S.classics && S.classics.includes(c.id)) return;
+      const need = [c.need.base, c.need.proteine, c.need.sauce, "tech:" + c.need.tech, ...c.need.items];
+      const got = need.filter((n) => (n.startsWith("tech:") ? r.tech === n.slice(5) : has.has(n))).length / need.length;
+      if (got > score) { score = got; best = c; }
+    });
+    return { classic: best, score };
+  }
   function legendCloseness(r) {
     // part des éléments déjà réunis pour la légende la plus proche
     const has = new Set(itemsOf(r));
@@ -104,10 +122,12 @@ window.CFGame = (() => {
     let quality = 5 + harmony + techPts + balance + extra;
     const legend = matchLegend(r);
     if (legend) quality = Math.max(quality + 20, 92);
+    const classic = legend ? null : matchClassic(r);
+    if (classic) { quality = Math.max(quality + 10, 78); notes.unshift({ good: true, text: `Un grand classique : ${classic.name}.` }); }
     quality = clamp(Math.round(quality), 3, 100);
     const cost = Math.round((items.reduce((s, i) => s + i.cost, 0) + 1) * 10) / 10;
     const price = Math.max(6, Math.round(cost * 1.7 + quality / 10));
-    return { cuisine: legend ? legend.c : cuisine, quality, stars: quality / 20, cost, price, legend, notes, parts: { harmony, techPts, balance, extra }, dangerous: fitV <= -9 };
+    return { cuisine: legend ? legend.c : classic ? classic.c : cuisine, quality, stars: quality / 20, cost, price, legend, classic, notes, parts: { harmony, techPts, balance, extra }, dangerous: fitV <= -9 };
   }
 
   /* ================= ÉTAT ================= */
@@ -150,6 +170,7 @@ window.CFGame = (() => {
       v: 1, day: 1, money: 2500, rep: 6,
       recipes: [], menu: [], drinksMenu: ["the", "limonade", "vin", "biere"],
       legends: [],
+      classics: [],
       staff: [makeStaff("cook", 1), makeStaff("waiter", 1)],
       candidates: [],
       furniture: [
@@ -172,12 +193,15 @@ window.CFGame = (() => {
 
   function addRecipe(r, name, silent) {
     const ev = evaluate(r);
-    const rec = { id: id("r"), name: name || (ev.legend ? ev.legend.name : autoName(r)), base: r.base, proteine: r.proteine, tech: r.tech, legumes: [...(r.legumes || [])], sauce: r.sauce, garnitures: [...(r.garnitures || [])], quality: ev.quality, cost: ev.cost, price: ev.price, cuisine: ev.cuisine, legend: ev.legend ? ev.legend.id : null, created: S.day };
+    const rec = { id: id("r"), name: name || (ev.legend ? ev.legend.name : ev.classic ? ev.classic.name : autoName(r)), base: r.base, proteine: r.proteine, tech: r.tech, legumes: [...(r.legumes || [])], sauce: r.sauce, garnitures: [...(r.garnitures || [])], quality: ev.quality, cost: ev.cost, price: ev.price, cuisine: ev.cuisine, legend: ev.legend ? ev.legend.id : null, classic: ev.classic ? ev.classic.id : null, created: S.day };
     S.recipes.push(rec);
     let newLegend = false;
     if (ev.legend && !S.legends.includes(ev.legend.id)) { S.legends.push(ev.legend.id); newLegend = true; S.rep = clamp(S.rep + 4, 0, 100); }
+    S.classics = S.classics || [];
+    let newClassic = false;
+    if (ev.classic && !S.classics.includes(ev.classic.id)) { S.classics.push(ev.classic.id); newClassic = true; S.rep = clamp(S.rep + 1, 0, 100); }
     if (!silent) save();
-    return { rec, newLegend, ev };
+    return { rec, newLegend, newClassic, ev };
   }
 
   function rollCandidates() {
@@ -192,6 +216,7 @@ window.CFGame = (() => {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       S = JSON.parse(raw);
+      S.classics = S.classics || [];
       uid = 1 + Math.max(0, ...[...S.recipes, ...S.staff, ...S.furniture, ...(S.candidates || [])].map((o) => parseInt(String(o.id).slice(1)) || 0));
       rebuild();
       return true;
@@ -1045,7 +1070,7 @@ window.CFGame = (() => {
     get S() { return S; }, get live() { return live; },
     ING, TECH, DRK, FUR, MAX_MENU, OPEN_H, CLOSE_H,
     on: (fn) => listeners.add(fn),
-    newGame, load, save, hasSave, evaluate, autoName, matchLegend, legendCloseness, addRecipe, unlockedLevel, starsOf,
+    newGame, load, save, hasSave, evaluate, autoName, matchLegend, legendCloseness, matchClassic, classicCloseness, addRecipe, unlockedLevel, starsOf,
     place, sell, furnitureAt, decoScore, stationsOf, missingStations, seatsTotal,
     startDay, update, render, boost, offerDrink, prioritize, hit, rollCandidates, makeStaff, drinkIcon,
   };

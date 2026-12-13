@@ -19,6 +19,11 @@ window.CF_DATA = (() => {
     th: { name: "Thaïlande", color: "#8e4cd6" },
     lb: { name: "Liban", color: "#b5651d" },
     kr: { name: "Corée", color: "#d6336c" },
+    es: { name: "Espagne", color: "#e8a20c" },
+    us: { name: "États-Unis", color: "#2c5aa0" },
+    ma: { name: "Maroc", color: "#c0392b" },
+    gr: { name: "Grèce", color: "#1f7fd6" },
+    vn: { name: "Vietnam", color: "#2a9d5c" },
   };
 
   const P = (sa, su, ac, um, ep, gr, fr) => ({ sa, su, ac, um, ep, gr, fr });
@@ -101,6 +106,43 @@ window.CF_DATA = (() => {
     { id: "nori", cat: "garniture", name: "Nori", c: ["jp", "kr"], cost: 0.5, lvl: 1, p: P(1, 0, 0, 2, 0, 0, 0), look: { kind: "nori", color: "#1d2b1c" } },
     { id: "oeufmollet", cat: "garniture", name: "Œuf mollet", c: ["jp", "kr", "fr"], cost: 1, lvl: 1, p: P(1, 0, 0, 2, 0, 1, 0), look: { kind: "softegg" } },
     { id: "grenade", cat: "garniture", name: "Grenade", c: ["lb", "in"], cost: 1, lvl: 2, p: P(0, 2, 2, 0, 0, 0, 2), look: { kind: "pomegranate", color: "#c2185b" } },
+
+    /* ---------- extension : répertoire des 60 classiques ---------- */
+    { id: "paindemie", cat: "base", name: "Pain de mie", c: ["fr", "us"], cost: 1, lvl: 0, p: P(1, 1, 0, 0, 0, 1, 0), look: { kind: "sandwich", color: "#f3dcae", crust: "#c98a46" } },
+    { id: "baguette", cat: "base", name: "Baguette", c: ["fr", "vn"], cost: 1, lvl: 0, p: P(1, 0, 0, 0, 0, 0, 0), look: { kind: "baguette", color: "#e0a75e", crumb: "#f6e2b8" } },
+    { id: "pizza", cat: "base", name: "Pâte à pizza", c: ["it"], cost: 1, lvl: 0, p: P(1, 0, 0, 1, 0, 1, 0), look: { kind: "pizza", color: "#e9c27a" } },
+    { id: "burger", cat: "base", name: "Pain à burger", c: ["us"], cost: 1, lvl: 0, p: P(1, 1, 0, 0, 0, 1, 0), look: { kind: "burger", color: "#d9893a" } },
+    { id: "penne", cat: "base", name: "Penne", c: ["it", "us"], cost: 1, lvl: 0, p: P(0, 0, 0, 0, 0, 0, 0), look: { kind: "penne", color: "#f0cd78" } },
+    { id: "lasagne", cat: "base", name: "Feuilles de lasagne", c: ["it"], cost: 2, lvl: 1, p: P(0, 0, 0, 0, 0, 1, 0), look: { kind: "lasagne", color: "#f1d48a" } },
+    { id: "gnocchi", cat: "base", name: "Gnocchis", c: ["it"], cost: 2, lvl: 1, p: P(0, 0, 0, 0, 0, 1, 0), look: { kind: "gnocchi", color: "#f2dca0" } },
+    { id: "couscous", cat: "base", name: "Semoule", c: ["ma", "lb"], cost: 1, lvl: 0, p: P(0, 0, 0, 0, 0, 0, 0), look: { kind: "couscous", color: "#f0d48c" } },
+    { id: "bouillon", cat: "base", name: "Bouillon", c: ["fr", "vn", "th", "jp"], cost: 1, lvl: 0, p: P(2, 0, 0, 2, 0, 0, 1), look: { kind: "soup", color: "#d9a654", broth: true } },
+    { id: "galette", cat: "base", name: "Galette de sarrasin", c: ["fr"], cost: 1, lvl: 1, p: P(1, 0, 0, 1, 0, 0, 0), look: { kind: "galette", color: "#a8703a" } },
+
+    { id: "lardons", cat: "proteine", name: "Lardons", c: ["fr", "it"], cost: 2, lvl: 0, p: P(3, 0, 0, 2, 0, 3, 0), look: { kind: "lardons", raw: "#e8a0a0", cooked: "#b86a42" } },
+    { id: "jambon", cat: "proteine", name: "Jambon", c: ["fr", "it", "es"], cost: 2, lvl: 0, p: P(2, 0, 0, 2, 0, 1, 0), look: { kind: "ham", raw: "#f2a6a6", cooked: "#e08a7a" } },
+    { id: "saucisse", cat: "proteine", name: "Saucisse", c: ["us", "fr"], cost: 2, lvl: 0, p: P(2, 0, 0, 2, 0, 3, 0), look: { kind: "sausage", raw: "#e8a28a", cooked: "#b0582e" } },
+    { id: "merguez", cat: "proteine", name: "Merguez", c: ["ma"], cost: 3, lvl: 1, p: P(2, 0, 0, 2, 2, 3, 0), look: { kind: "sausage", raw: "#c8463a", cooked: "#8e2a1c", thin: true } },
+    { id: "poissonblanc", cat: "proteine", name: "Poisson blanc", c: ["fr", "mx", "es"], cost: 4, lvl: 1, p: P(1, 0, 0, 1, 0, 0, 1), look: { kind: "fish", raw: "#f4ece2", cooked: "#f7efe2", stripe: "#ffffff" } },
+
+    { id: "olives", cat: "legume", name: "Olives", c: ["gr", "it", "ma", "es"], cost: 1, lvl: 0, p: P(2, 0, 1, 1, 0, 2, 0), look: { kind: "olives", color: "#3a2a3a" } },
+    { id: "petitspois", cat: "legume", name: "Petits pois", c: ["fr", "cn", "es"], cost: 1, lvl: 0, p: P(0, 2, 0, 0, 0, 0, 2), look: { kind: "peas", color: "#6fb23a" } },
+
+    { id: "mayo", cat: "sauce", name: "Mayonnaise", c: ["fr", "us", "vn"], cost: 1, lvl: 0, p: P(1, 0, 1, 0, 0, 3, 0), look: { color: "#f6e7a8", gloss: 0.5, creamy: true } },
+    { id: "ketchup", cat: "sauce", name: "Ketchup", c: ["us"], cost: 1, lvl: 0, p: P(1, 2, 1, 1, 0, 0, 0), look: { color: "#c0141c", gloss: 0.9 } },
+    { id: "bechamel", cat: "sauce", name: "Béchamel", c: ["fr", "it"], cost: 1, lvl: 0, p: P(1, 0, 0, 1, 0, 3, 0), look: { color: "#f7f0de", gloss: 0.3, creamy: true } },
+    { id: "beurre", cat: "sauce", name: "Beurre persillé", c: ["fr"], cost: 1, lvl: 0, p: P(1, 0, 0, 1, 0, 3, 1), look: { color: "#f2d46a", gloss: 0.7, flecks: "#2f7d2f" } },
+    { id: "aigredouce", cat: "sauce", name: "Sauce aigre-douce", c: ["cn"], cost: 1, lvl: 0, p: P(1, 3, 2, 0, 0, 0, 0), look: { color: "#e8641c", gloss: 0.95 } },
+    { id: "harissa", cat: "sauce", name: "Harissa", c: ["ma"], cost: 1, lvl: 1, p: P(1, 0, 0, 1, 3, 1, 0), look: { color: "#b8231a", gloss: 0.5, oily: true } },
+    { id: "yaourt", cat: "sauce", name: "Sauce yaourt", c: ["gr", "lb", "in"], cost: 1, lvl: 0, p: P(1, 0, 2, 0, 0, 1, 2), look: { color: "#f6f4ec", gloss: 0.3, creamy: true, flecks: "#3f8a3a" } },
+    { id: "curryjp", cat: "sauce", name: "Curry japonais", c: ["jp"], cost: 2, lvl: 1, p: P(1, 1, 0, 2, 1, 1, 0), look: { color: "#7a4a1e", gloss: 0.6 } },
+    { id: "nuoc", cat: "sauce", name: "Sauce nuoc-mâm", c: ["vn", "th"], cost: 1, lvl: 1, p: P(3, 1, 1, 2, 1, 0, 0), look: { color: "#b8742a", gloss: 0.7, thin: true } },
+
+    { id: "reblochon", cat: "garniture", name: "Reblochon", c: ["fr"], cost: 2, lvl: 1, p: P(2, 0, 0, 2, 0, 3, 0), look: { kind: "melted", color: "#f4dc9a" } },
+    { id: "gruyere", cat: "garniture", name: "Gruyère râpé", c: ["fr"], cost: 1, lvl: 0, p: P(2, 0, 0, 2, 0, 2, 0), look: { kind: "grated", color: "#f2d27a" } },
+    { id: "mozzarella", cat: "garniture", name: "Mozzarella", c: ["it"], cost: 1, lvl: 0, p: P(1, 0, 0, 1, 0, 2, 1), look: { kind: "discs", color: "#fbf8ef" } },
+    { id: "cheddar", cat: "garniture", name: "Cheddar", c: ["us"], cost: 1, lvl: 0, p: P(2, 0, 0, 2, 0, 2, 0), look: { kind: "melted", color: "#f39a1f" } },
+    { id: "feta", cat: "garniture", name: "Feta", c: ["gr"], cost: 1, lvl: 0, p: P(2, 0, 1, 1, 0, 2, 0), look: { kind: "feta", color: "#fbfaf4" } },
   ];
 
   /* Techniques : elles s'appliquent à la protéine (ou aux légumes s'il n'y en a pas). */
@@ -129,6 +171,11 @@ window.CF_DATA = (() => {
     canard: { cru: -3, grille: 2, saute: 1, frit: 0, mijote: 2, roti: 3, vapeur: 0, flambe: 2 },
     thon: { cru: 3, grille: 2, saute: 1, frit: -1, mijote: -2, roti: 0, vapeur: 0, flambe: 0 },
     aucune: { cru: 2, grille: 2, saute: 2, frit: 1, mijote: 2, roti: 2, vapeur: 2, flambe: 0 },
+    lardons: { cru: -3, grille: 2, saute: 3, frit: 1, mijote: 2, roti: 3, vapeur: -1, flambe: 1 },
+    jambon: { cru: 3, grille: 2, saute: 2, frit: 0, mijote: 1, roti: 3, vapeur: 0, flambe: 0 },
+    saucisse: { cru: -9, grille: 3, saute: 2, frit: 2, mijote: 2, roti: 2, vapeur: 1, flambe: 0 },
+    merguez: { cru: -9, grille: 3, saute: 2, frit: 1, mijote: 2, roti: 2, vapeur: 0, flambe: 0 },
+    poissonblanc: { cru: 0, grille: 2, saute: 2, frit: 3, mijote: 2, roti: 2, vapeur: 3, flambe: 0 },
   };
 
   /* Recettes légendaires : un plat les découvre s'il contient tous les éléments demandés. */
@@ -157,6 +204,71 @@ window.CF_DATA = (() => {
       hint: "Une peau laquée et brillante, des crêpes fines et une sauce sombre et sucrée.", story: "La peau croustillante et laquée de Pékin, roulée dans une crêpe avec concombre et oignon nouveau." },
     { id: "poke", name: "Poke bowl au thon", c: "jp", need: { base: "riz", proteine: "thon", tech: "cru", sauce: "soja", items: ["avocat", "mangue"] },
       hint: "Un poisson rouge et cru en cubes, un fruit sucré et un fruit crémeux sur du riz.", story: "Venu d'Hawaï : du poisson cru mariné, du riz et des garnitures colorées." },
+  ];
+
+
+  /* Répertoire : 60 classiques à découvrir dans le Labo (le plus précis d'abord). */
+  const CLASSICS = [
+    { id: "pesto", name: "Pâtes au pesto", c: "it", need: { base: "penne", proteine: "aucune", tech: "saute", sauce: "pesto", items: ["basilic", "parmesan"] } },
+    { id: "tartiflette", name: "Tartiflette", c: "fr", need: { base: "pdt", proteine: "lardons", tech: "roti", sauce: "creme", items: ["reblochon", "oignon"] } },
+    { id: "sandwichoeuf", name: "Sandwich œuf mayo", c: "fr", need: { base: "paindemie", proteine: "oeuf", tech: "vapeur", sauce: "mayo", items: ["tomate"] } },
+    { id: "croquemadame", name: "Croque-madame", c: "fr", need: { base: "paindemie", proteine: "jambon", tech: "roti", sauce: "bechamel", items: ["gruyere", "oeufmollet"] } },
+    { id: "croquemonsieur", name: "Croque-monsieur", c: "fr", need: { base: "paindemie", proteine: "jambon", tech: "roti", sauce: "bechamel", items: ["gruyere"] } },
+    { id: "jambonbeurre", name: "Jambon-beurre", c: "fr", need: { base: "baguette", proteine: "jambon", tech: "cru", sauce: "beurre", items: [] } },
+    { id: "gratin", name: "Gratin dauphinois", c: "fr", need: { base: "pdt", proteine: "aucune", tech: "roti", sauce: "creme", items: ["gruyere"] } },
+    { id: "basquaise", name: "Poulet basquaise", c: "fr", need: { base: "riz", proteine: "poulet", tech: "mijote", sauce: "tomatebasilic", items: ["poivron", "oignon"] } },
+    { id: "steakfrites", name: "Steak frites", c: "fr", need: { base: "pdt", proteine: "boeuf", tech: "grille", sauce: "beurre", items: ["persil"] } },
+    { id: "galettecomplete", name: "Galette complète", c: "fr", need: { base: "galette", proteine: "jambon", tech: "saute", sauce: "nosauce", items: ["gruyere", "oeufmollet"] } },
+    { id: "parmentier", name: "Hachis parmentier", c: "fr", need: { base: "pdt", proteine: "boeuf", tech: "roti", sauce: "nosauce", items: ["fromage", "oignon"] } },
+    { id: "ratatouille", name: "Ratatouille", c: "fr", need: { base: "riz", proteine: "aucune", tech: "mijote", sauce: "tomatebasilic", items: ["courgette", "aubergine", "poivron"] } },
+    { id: "soupeoignon", name: "Soupe à l'oignon gratinée", c: "fr", need: { base: "bouillon", proteine: "aucune", tech: "roti", sauce: "nosauce", items: ["oignon", "gruyere"] } },
+    { id: "nicoise", name: "Salade niçoise", c: "fr", need: { base: "salade", proteine: "thon", tech: "cru", sauce: "nosauce", items: ["tomate", "olives", "oeufmollet"] } },
+    { id: "margherita", name: "Pizza margherita", c: "it", need: { base: "pizza", proteine: "aucune", tech: "roti", sauce: "tomatebasilic", items: ["mozzarella", "basilic"] } },
+    { id: "reine", name: "Pizza reine", c: "it", need: { base: "pizza", proteine: "jambon", tech: "roti", sauce: "tomatebasilic", items: ["mozzarella", "champignon"] } },
+    { id: "quattro", name: "Pizza quatre fromages", c: "it", need: { base: "pizza", proteine: "aucune", tech: "roti", sauce: "creme", items: ["mozzarella", "gruyere", "parmesan"] } },
+    { id: "lasagnes", name: "Lasagnes à la bolognaise", c: "it", need: { base: "lasagne", proteine: "boeuf", tech: "roti", sauce: "bechamel", items: ["parmesan"] } },
+    { id: "carbonara", name: "Spaghetti carbonara", c: "it", need: { base: "spaghetti", proteine: "lardons", tech: "saute", sauce: "creme", items: ["parmesan", "oeufmollet"] } },
+    { id: "arrabbiata", name: "Penne all'arrabbiata", c: "it", need: { base: "penne", proteine: "aucune", tech: "saute", sauce: "tomatebasilic", items: ["piment", "persil"] } },
+    { id: "gnocchipesto", name: "Gnocchis au pesto", c: "it", need: { base: "gnocchi", proteine: "aucune", tech: "saute", sauce: "pesto", items: ["parmesan"] } },
+    { id: "polentafunghi", name: "Polenta aux champignons", c: "it", need: { base: "polenta", proteine: "aucune", tech: "saute", sauce: "creme", items: ["champignon", "parmesan"] } },
+    { id: "caprese", name: "Salade caprese", c: "it", need: { base: "salade", proteine: "aucune", tech: "cru", sauce: "nosauce", items: ["tomate", "mozzarella", "basilic"] } },
+    { id: "katsucurry", name: "Katsu curry", c: "jp", need: { base: "riz", proteine: "porc", tech: "frit", sauce: "curryjp", items: [] } },
+    { id: "yakitori", name: "Yakitori", c: "jp", need: { base: "riz", proteine: "poulet", tech: "grille", sauce: "teriyaki", items: ["ciboule", "sesame"] } },
+    { id: "tempura", name: "Tempura de crevettes", c: "jp", need: { base: "riz", proteine: "crevettes", tech: "frit", sauce: "soja", items: ["ciboule"] } },
+    { id: "yakisoba", name: "Yakisoba", c: "jp", need: { base: "ramen", proteine: "porc", tech: "saute", sauce: "teriyaki", items: ["chou", "carotte"] } },
+    { id: "donburi", name: "Donburi au saumon teriyaki", c: "jp", need: { base: "riz", proteine: "saumon", tech: "grille", sauce: "teriyaki", items: ["sesame", "ciboule"] } },
+    { id: "aigredoux", name: "Porc aigre-doux", c: "cn", need: { base: "riz", proteine: "porc", tech: "frit", sauce: "aigredouce", items: ["poivron", "ananas"] } },
+    { id: "cantonais", name: "Riz cantonais", c: "cn", need: { base: "riz", proteine: "oeuf", tech: "saute", sauce: "soja", items: ["petitspois", "carotte", "ciboule"] } },
+    { id: "kungpao", name: "Poulet kung pao", c: "cn", need: { base: "riz", proteine: "poulet", tech: "saute", sauce: "soja", items: ["cacahuetes", "piment", "poivron"] } },
+    { id: "mapo", name: "Mapo tofu", c: "cn", need: { base: "riz", proteine: "tofu", tech: "mijote", sauce: "soja", items: ["piment", "ciboule"] } },
+    { id: "tikka", name: "Poulet tikka", c: "in", need: { base: "riz", proteine: "poulet", tech: "grille", sauce: "tikka", items: ["oignon", "coriandre"] } },
+    { id: "chana", name: "Chana masala", c: "in", need: { base: "riz", proteine: "poischiches", tech: "mijote", sauce: "tikka", items: ["tomate", "coriandre"] } },
+    { id: "biryani", name: "Biryani d'agneau", c: "in", need: { base: "riz", proteine: "agneau", tech: "roti", sauce: "tikka", items: ["oignon", "grenade"] } },
+    { id: "burrito", name: "Burrito au bœuf", c: "mx", need: { base: "tortilla", proteine: "boeuf", tech: "saute", sauce: "salsa", items: ["haricots", "fromage"] } },
+    { id: "quesadilla", name: "Quesadilla au poulet", c: "mx", need: { base: "tortilla", proteine: "poulet", tech: "grille", sauce: "nosauce", items: ["fromage", "poivron"] } },
+    { id: "chili", name: "Chili con carne", c: "mx", need: { base: "riz", proteine: "boeuf", tech: "mijote", sauce: "salsa", items: ["haricots", "mais"] } },
+    { id: "tacospoisson", name: "Tacos de poisson", c: "mx", need: { base: "tortilla", proteine: "poissonblanc", tech: "frit", sauce: "mayo", items: ["chou", "citronvert", "avocat"] } },
+    { id: "curryrouge", name: "Curry rouge au poulet", c: "th", need: { base: "riz", proteine: "poulet", tech: "mijote", sauce: "curryrouge", items: ["basilic", "poivron"] } },
+    { id: "tomyum", name: "Tom yum aux crevettes", c: "th", need: { base: "bouillon", proteine: "crevettes", tech: "mijote", sauce: "curryrouge", items: ["citronvert", "champignon", "coriandre"] } },
+    { id: "krapao", name: "Pad krapao", c: "th", need: { base: "riz", proteine: "porc", tech: "saute", sauce: "soja", items: ["basilic", "piment", "oeufmollet"] } },
+    { id: "chawarma", name: "Chawarma au poulet", c: "lb", need: { base: "pita", proteine: "poulet", tech: "grille", sauce: "tahini", items: ["tomate", "oignon", "persil"] } },
+    { id: "taboule", name: "Taboulé", c: "lb", need: { base: "couscous", proteine: "aucune", tech: "cru", sauce: "nosauce", items: ["tomate", "persil", "citronvert"] } },
+    { id: "kefta", name: "Kefta d'agneau", c: "lb", need: { base: "pita", proteine: "agneau", tech: "grille", sauce: "yaourt", items: ["oignon", "persil"] } },
+    { id: "poulecoreen", name: "Poulet frit coréen", c: "kr", need: { base: "riz", proteine: "poulet", tech: "frit", sauce: "gochujang", items: ["sesame", "ciboule"] } },
+    { id: "japchae", name: "Japchae", c: "kr", need: { base: "nouillesriz", proteine: "boeuf", tech: "saute", sauce: "soja", items: ["epinards", "carotte", "champignon"] } },
+    { id: "paella", name: "Paella", c: "es", need: { base: "riz", proteine: "crevettes", tech: "mijote", sauce: "nosauce", items: ["poivron", "petitspois", "citronvert"] } },
+    { id: "tortilla", name: "Tortilla de patatas", c: "es", need: { base: "pdt", proteine: "oeuf", tech: "saute", sauce: "nosauce", items: ["oignon"] } },
+    { id: "burger", name: "Burger classique", c: "us", need: { base: "burger", proteine: "boeuf", tech: "grille", sauce: "ketchup", items: ["cheddar", "tomate"] } },
+    { id: "burgerpoulet", name: "Burger au poulet croustillant", c: "us", need: { base: "burger", proteine: "poulet", tech: "frit", sauce: "mayo", items: ["cheddar"] } },
+    { id: "hotdog", name: "Hot-dog", c: "us", need: { base: "baguette", proteine: "saucisse", tech: "grille", sauce: "ketchup", items: ["oignon"] } },
+    { id: "macncheese", name: "Mac and cheese", c: "us", need: { base: "penne", proteine: "aucune", tech: "roti", sauce: "bechamel", items: ["cheddar"] } },
+    { id: "couscousmerguez", name: "Couscous merguez", c: "ma", need: { base: "couscous", proteine: "merguez", tech: "grille", sauce: "harissa", items: ["carotte", "courgette"] } },
+    { id: "tajine", name: "Tajine de poulet aux olives", c: "ma", need: { base: "couscous", proteine: "poulet", tech: "mijote", sauce: "nosauce", items: ["olives", "oignon"] } },
+    { id: "gyros", name: "Gyros", c: "gr", need: { base: "pita", proteine: "porc", tech: "grille", sauce: "yaourt", items: ["tomate", "oignon"] } },
+    { id: "grecque", name: "Salade grecque", c: "gr", need: { base: "salade", proteine: "aucune", tech: "cru", sauce: "nosauce", items: ["tomate", "concombre", "feta", "olives"] } },
+    { id: "banhmi", name: "Bánh mì", c: "vn", need: { base: "baguette", proteine: "porc", tech: "grille", sauce: "mayo", items: ["carotte", "concombre", "coriandre"] } },
+    { id: "bobun", name: "Bo bún", c: "vn", need: { base: "nouillesriz", proteine: "boeuf", tech: "saute", sauce: "nuoc", items: ["carotte", "concombre", "cacahuetes"] } },
+    { id: "pho", name: "Phở au bœuf", c: "vn", need: { base: "bouillon", proteine: "boeuf", tech: "cru", sauce: "nuoc", items: ["ciboule", "coriandre", "citronvert"] } },
   ];
 
   /* Boissons du bar */
@@ -203,5 +315,5 @@ window.CF_DATA = (() => {
 
   const FIRST = ["Aiko", "Bruno", "Chloé", "Diego", "Emma", "Farid", "Grace", "Hugo", "Inès", "Jun", "Karim", "Léa", "Malik", "Nora", "Oscar", "Priya", "Quentin", "Rosa", "Sami", "Tao", "Ugo", "Valentina", "Wen", "Yasmine", "Zoé", "Mateo", "Hana", "Lucas", "Aya", "Noah", "Sofia", "Kenji", "Amara", "Luca", "Mei", "Omar"];
 
-  return { CUISINES, INGREDIENTS, TECHNIQUES, TECH_FIT, LEGENDS, DRINKS, FURNITURE, CUSTOMERS, FIRST };
+  return { CUISINES, INGREDIENTS, TECHNIQUES, TECH_FIT, LEGENDS, CLASSICS, DRINKS, FURNITURE, CUSTOMERS, FIRST };
 })();

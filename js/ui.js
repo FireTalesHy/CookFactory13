@@ -102,6 +102,11 @@
     const ING = G.ING;
     return { base: l.need.base, proteine: l.need.proteine, tech: l.need.tech, sauce: l.need.sauce, legumes: l.need.items.filter((i) => ING[i].cat === "legume"), garnitures: l.need.items.filter((i) => ING[i].cat === "garniture") };
   }
+  function classicHint(c) {
+    const ING = G.ING;
+    const p = c.need.proteine !== "aucune" ? `, ${ING[c.need.proteine].name.toLowerCase()}` : "";
+    return `${ING[c.need.base].name}${p}, ${G.TECH[c.need.tech].name.toLowerCase()}… et ${c.need.items.length + (c.need.sauce !== "nosauce" ? 1 : 0)} ingrédient(s) à deviner.`;
+  }
   function showStart() {
     $("#start").hidden = false;
     $("#btn-continue").hidden = !G.hasSave();
@@ -624,7 +629,7 @@
   }
   function refreshLab() {
     const ev = G.evaluate(draft);
-    if (!labNameEdited) labName = ev.legend && G.S.legends.includes(ev.legend.id) ? ev.legend.name : G.autoName(draft);
+    if (!labNameEdited) labName = ev.legend && G.S.legends.includes(ev.legend.id) ? ev.legend.name : ev.classic ? ev.classic.name : G.autoName(draft);
     const nameInput = $("#lab-name");
     if (!nameInput) return;
     if (document.activeElement !== nameInput) nameInput.value = labName;
@@ -635,7 +640,9 @@
     const close = G.legendCloseness(draft);
     const known = close.legend && G.S.legends.includes(close.legend.id);
     $("#lab-hint").innerHTML = ev.legend ? `<div class="hint">✦ Ce plat est une recette légendaire${G.S.legends.includes(ev.legend.id) ? " déjà découverte" : " !"}</div>`
-      : close.score >= 0.6 && !known ? `<div class="hint">✦ Ça sent la recette légendaire… ${esc(close.legend.hint)}</div>` : "";
+      : close.score >= 0.6 && !known ? `<div class="hint">✦ Ça sent la recette légendaire… ${esc(close.legend.hint)}</div>`
+      : ev.classic ? `<div class="hint">📖 ${esc(ev.classic.name)} : un classique du répertoire${(G.S.classics || []).includes(ev.classic.id) ? " déjà découvert" : " !"}</div>`
+      : (() => { const cc = G.classicCloseness(draft); return cc.score >= 0.7 ? `<div class="hint">📖 On s'approche d'un classique : « ${esc(cc.classic.name)} »</div>` : ""; })();
     const has = G.stationsOf(G.TECH[draft.tech].station).length > 0;
     $("#lab-create").textContent = has ? "Créer la recette" : `Créer (il faudra un poste « ${stationName(G.TECH[draft.tech].station)} »)`;
   }
@@ -643,13 +650,13 @@
     const S = G.S;
     const dup = S.recipes.find((r) => JSON.stringify([r.base, r.proteine, r.tech, [...r.legumes].sort(), r.sauce, [...r.garnitures].sort()]) === JSON.stringify([draft.base, draft.proteine, draft.tech, [...draft.legumes].sort(), draft.sauce, [...draft.garnitures].sort()]));
     if (dup) { toast(`Tu as déjà cette recette : « ${dup.name} ».`); return; }
-    const { rec, newLegend, ev } = G.addRecipe(draft, labName.trim() || null);
+    const { rec, newLegend, newClassic, ev } = G.addRecipe(draft, labName.trim() || null);
     labNameEdited = false;
     closeModal();
     const addToMenu = () => { if (S.menu.length < G.MAX_MENU && !S.menu.includes(rec.id)) { S.menu.push(rec.id); G.save(); toast(`« ${rec.name} » est à la carte.`); } else toast("La carte est pleine : retire un plat dans l'onglet Carte."); if (tab === "carte") renderPanel(); };
     playShow({
       recipe: rec, title: rec.name, cuisine: rec.cuisine, legendary: newLegend || !!ev.legend, stars: rec.quality / 20,
-      kicker: newLegend ? "Recette légendaire découverte !" : "Nouvelle recette",
+      kicker: newLegend ? "Recette légendaire découverte !" : newClassic ? `Classique découvert · ${(S.classics || []).length}/${D.CLASSICS.length}` : "Nouvelle recette",
       subtitle: `${D.CUISINES[rec.cuisine].name} · qualité ${rec.quality}/100 · prix conseillé ${rec.price} €`,
     }, [{ label: "Ajouter à la carte", primary: true, fn: addToMenu }]);
     if (newLegend) renderHud();
@@ -668,7 +675,7 @@
     const tabs = $("#enc-tabs");
     if (!tabs) return;
     tabs.innerHTML = "";
-    [["legend", `Légendaires ${S.legends.length}/${D.LEGENDS.length}`], ["mine", `Mes plats ${S.recipes.length}`], ["ing", "Ingrédients"], ["drinks", "Boissons"]].forEach(([k, label]) => {
+    [["legend", `Légendaires ${S.legends.length}/${D.LEGENDS.length}`], ["classic", `Répertoire ${(S.classics || []).length}/${D.CLASSICS.length}`], ["mine", `Mes plats ${S.recipes.length}`], ["ing", "Ingrédients"], ["drinks", "Boissons"]].forEach(([k, label]) => {
       const b = el("button", encTab === k ? "is-on" : "", esc(label));
       b.addEventListener("click", () => { encTab = k; renderEncyclo(); });
       tabs.append(b);
@@ -683,6 +690,21 @@
         b.insertAdjacentHTML("beforeend", `<b>${found ? esc(l.name) : "Recette secrète"}</b>${flag(l.c)}<small>${found ? esc(l.story) : "Indice : " + esc(l.hint)}</small>`);
         if (found) b.addEventListener("click", () => playShow({ recipe: legendRecipe(l), title: l.name, cuisine: l.c, legendary: true, stars: 5, kicker: "Recette légendaire", subtitle: l.story }));
         grid.append(b);
+      });
+    } else if (encTab === "classic") {
+      const found = new Set(S.classics || []);
+      Object.keys(D.CUISINES).forEach((ck) => {
+        const list = D.CLASSICS.filter((c) => c.c === ck);
+        if (!list.length) return;
+        grid.insertAdjacentHTML("beforeend", `<h3 style="grid-column:1/-1;margin:8px 0 0;font:800 18px var(--title)">${flag(ck)} ${esc(D.CUISINES[ck].name)} <small class="tiny">${list.filter((c) => found.has(c.id)).length}/${list.length}</small></h3>`);
+        list.forEach((c) => {
+          const ok = found.has(c.id);
+          const b = el("button", "entry" + (ok ? "" : " is-locked"));
+          b.append(dishCanvas(legendRecipe(c), 160, !ok, !ok));
+          b.insertAdjacentHTML("beforeend", `<b>${esc(c.name)}</b><small>${ok ? "Découvert : il est dans « Mes plats »." : "Indice : " + esc(classicHint(c))}</small>`);
+          if (ok) b.addEventListener("click", () => playShow({ recipe: legendRecipe(c), title: c.name, cuisine: c.c, legendary: false, stars: 4, kicker: "Classique du répertoire", subtitle: D.CUISINES[c.c].name }));
+          grid.append(b);
+        });
       });
     } else if (encTab === "mine") {
       if (!S.recipes.length) grid.innerHTML = `<p class="tiny">Aucune recette pour l'instant.</p>`;

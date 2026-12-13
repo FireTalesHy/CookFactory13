@@ -12,6 +12,10 @@ Jeu de gestion de restaurant de cuisine du monde, dans le navigateur. HTML, CSS 
 - **Aménagement** : postes de cuisine, tables, tabourets, déco.
 - **Encyclopédie** animée des plats, ingrédients et boissons.
 
+## Répertoire : 60 classiques à découvrir
+
+Des pâtes au pesto à la tartiflette, en passant par le sandwich pain de mie mayo-œuf, le croque-madame, les pizzas, le bánh mì, le phở ou le couscous merguez. Compose-les dans le **Labo** (base, protéine, technique, sauce et garnitures exactes) pour les débloquer. L'onglet **Répertoire** de l'encyclopédie donne un indice pour chacun. 14 cuisines au total, dont 5 nouvelles : Espagne, États-Unis, Maroc, Grèce et Vietnam.
+
 ## Jouer en local
 
 ```bash

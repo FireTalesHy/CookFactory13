@@ -23,6 +23,11 @@ window.CFShowcase = (() => {
     th: { bg: ["#140b26", "#3a1f63", "#0a0514"], light: "#ffe6f2", bokeh: ["#d9a7ff", "#fff3b0", "#a7ffcf"], parts: [{ type: "lotus", n: 26, move: "wind" }, { type: "firefly", n: 34, move: "wander" }] },
     lb: { bg: ["#24170a", "#5c3d17", "#120b04"], light: "#fff0cf", bokeh: ["#ffe2a3", "#ffffff", "#e9c27a"], parts: [{ type: "jasmine", n: 30, move: "wind" }, { type: "dust", n: 70, move: "wind", colors: ["#f3d28b", "#ffe9b8"] }] },
     kr: { bg: ["#0d1530", "#3b1f4a", "#070a18"], light: "#ffd9e4", bokeh: ["#ff5577", "#5b8cff", "#ffffff"], parts: [{ type: "camellia", n: 36, move: "fall" }, { type: "orb", n: 18, move: "wander", colors: ["#ff5577", "#5b8cff"] }] },
+    es: { bg: ["#2a1004", "#7a2a08", "#140602"], light: "#ffd27a", bokeh: ["#ffb020", "#ff5a1f", "#ffe08a"], parts: [{ type: "spark", n: 44, move: "rise" }, { type: "confetti", n: 26, move: "fall", colors: ["#c60b1e", "#ffc400"] }] },
+    us: { bg: ["#0b1430", "#1d2f63", "#050a18"], light: "#fff1d0", bokeh: ["#ff4b4b", "#ffffff", "#4b7bff"], parts: [{ type: "spark", n: 30, move: "rise" }, { type: "confetti", n: 50, move: "fall", colors: ["#e63946", "#ffffff", "#2c5aa0"] }] },
+    ma: { bg: ["#2a0b08", "#6b1f12", "#140504"], light: "#ffd9a0", bokeh: ["#ff8a3d", "#2a9d8f", "#ffd27a"], parts: [{ type: "dust", n: 80, move: "wind", colors: ["#f0b26a", "#ffd9a0"] }, { type: "orb", n: 16, move: "wander", colors: ["#ff8a3d", "#2a9d8f"] }] },
+    gr: { bg: ["#06182e", "#0f3f73", "#030b16"], light: "#e8f6ff", bokeh: ["#7cc4ff", "#ffffff", "#b8e2ff"], parts: [{ type: "leaf", n: 26, move: "wind", colors: ["#7a8f4a", "#9fb36a"] }, { type: "bubble", n: 28, move: "rise" }] },
+    vn: { bg: ["#06201a", "#0f4a3a", "#030f0c"], light: "#f4ffd8", bokeh: ["#ffcf3f", "#9be37a", "#ffffff"], parts: [{ type: "lotus", n: 22, move: "wind" }, { type: "firefly", n: 30, move: "wander" }] },
   };
 
   /* ---------- dessin des particules (sur une petite toile de 64 px) ---------- */

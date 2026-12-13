@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Planche de contrôle : répertoire</title>
+<style>
+  body { margin: 0; background: #2a2420; font: 12px sans-serif; color: #f3e6cf; display: grid; grid-template-columns: repeat(10, 160px); gap: 6px; padding: 8px; }
+  figure { margin: 0; text-align: center; }
+  canvas { width: 160px; height: 160px; display: block; background: #3a312a; border-radius: 8px; }
+  figcaption { height: 28px; overflow: hidden; }
+</style>
+<script src="../js/data.js"></script>
+<script src="../js/dish.js"></script>
+<script>
+  const D = window.CF_DATA;
+  function recipeOf(c) {
+    const I = Object.fromEntries(D.INGREDIENTS.map((i) => [i.id, i]));
+    return {
+      base: c.need.base, proteine: c.need.proteine, tech: c.need.tech, sauce: c.need.sauce,
+      legumes: c.need.items.filter((i) => I[i].cat === "legume"),
+      garnitures: c.need.items.filter((i) => I[i].cat === "garniture"),
+    };
+  }
+  window.renderOne = (id, px) => {
+    const c = D.CLASSICS.find((k) => k.id === id);
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = px;
+    const ctx = cv.getContext("2d");
+    CFDish.draw(ctx, recipeOf(c), px, 1.2, { dpr: 1, still: true });
+    return cv.toDataURL("image/png");
+  };
+  addEventListener("load", () => {
+    D.CLASSICS.forEach((c) => {
+      const f = document.createElement("figure");
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 320;
+      CFDish.draw(cv.getContext("2d"), recipeOf(c), 320, 1.2, { dpr: 1, still: true });
+      const cap = document.createElement("figcaption");
+      cap.textContent = c.name;
+      f.append(cv, cap);
+      document.body.append(f);
+    });
+    document.title = "ready";
+  });
+</script>
