@@ -1579,7 +1579,7 @@ window.CFDish = (() => {
     return c;
   }
 
-  function draw(ctx, r, size, t = 0, opts = {}) {
+  function drawHD(ctx, r, size, t = 0, opts = {}) {
     const dpr = opts.dpr || 1;
     const px = Math.round(size * dpr);
     const { cv, info } = staticCanvas(r, px);
@@ -1620,8 +1620,102 @@ window.CFDish = (() => {
     return cv;
   }
 
-  /* ---------- ingrédients seuls ---------- */
+  /* =========================================================
+     Style pixel art : le plat HD est réduit à 64 × 64, sa palette
+     resserrée, puis entouré d'un contour d'un pixel.
+     ========================================================= */
+  const PIX = { on: true, n: 64 };
+  const BUF = 192;
+  function mkCanvas(w, h = w) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  const LV = (v) => Math.min(255, Math.round(v / 36) * 36 + (v > 200 ? 12 : 0));
+  function pixelate(src, n, soft) {
+    const c = mkCanvas(n);
+    const x = c.getContext("2d");
+    x.imageSmoothingEnabled = true;
+    x.drawImage(src, 0, 0, n, n);
+    const im = x.getImageData(0, 0, n, n), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (soft) d[i + 3] = a < 40 ? 0 : a < 120 ? 110 : a < 190 ? 170 : 230;
+      else if (a < 110) { d[i + 3] = 0; continue; } else d[i + 3] = 255;
+      if (!d[i + 3]) continue;
+      d[i] = LV(d[i]); d[i + 1] = LV(d[i + 1]); d[i + 2] = LV(d[i + 2]);
+    }
+    if (!soft) {
+      // contour sombre d'un pixel autour de la silhouette
+      const o = new Uint8ClampedArray(d);
+      for (let y = 0; y < n; y++) for (let xx = 0; xx < n; xx++) {
+        const i = (y * n + xx) * 4;
+        if (d[i + 3]) continue;
+        let k = -1;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = xx + a, Y = y + b; if (X >= 0 && Y >= 0 && X < n && Y < n && d[(Y * n + X) * 4 + 3]) { k = (Y * n + X) * 4; break; } }
+        if (k >= 0) { o[i] = d[k] * 0.22; o[i + 1] = d[k + 1] * 0.18; o[i + 2] = d[k + 2] * 0.2; o[i + 3] = 255; }
+      }
+      im.data.set(o);
+    }
+    x.putImageData(im, 0, 0);
+    return c;
+  }
+  const pixStatic = new Map(), pixAnim = new Map();
+  function draw(ctx, r, size, t = 0, opts = {}) {
+    if (!PIX.on) return drawHD(ctx, r, size, t, opts);
+    const key = JSON.stringify([r.base, r.proteine, r.tech, r.legumes, r.sauce, r.garnitures]);
+    let pc = pixStatic.get(key);
+    if (!pc) {
+      const big = mkCanvas(BUF);
+      drawHD(big.getContext("2d"), r, BUF, 0, { dpr: 1, still: true });
+      pc = pixelate(big, PIX.n);
+      pixStatic.set(key, pc);
+      if (pixStatic.size > 400) pixStatic.delete(pixStatic.keys().next().value);
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(pc, 0, 0, size, size);
+    if (!opts.still) {
+      // vapeur, grésillement et flammes, eux aussi en pixels (10 images par seconde)
+      const { info } = staticCanvas(r, 96);
+      if (info.hot || r.tech === "grille" || r.tech === "frit" || r.tech === "flambe") {
+        const fr = Math.floor(t * 10);
+        const ok = `${key}|${fr % 40}`;
+        let ov = pixAnim.get(ok);
+        if (!ov) {
+          const b = mkCanvas(BUF);
+          const bx = b.getContext("2d");
+          bx.scale(BUF / 200, BUF / 200);
+          const tt = fr / 10;
+          if (info.hot) drawSteam(bx, info.area, tt, opts.steam || 1);
+          if (r.tech === "grille" || r.tech === "frit") drawSizzle(bx, info.area, tt);
+          if (r.tech === "flambe") drawFlame(bx, info.area, tt);
+          ov = pixelate(b, PIX.n, true);
+          pixAnim.set(ok, ov);
+          if (pixAnim.size > 600) pixAnim.delete(pixAnim.keys().next().value);
+        }
+        ctx.drawImage(ov, 0, 0, size, size);
+      }
+    }
+    ctx.restore();
+  }
+
+  /* ---------- ingrédients et boissons, en pixels ---------- */
+  const pixIng = new Map(), pixDrink = new Map();
   function drawIngredient(ctx, id, size, t = 0) {
+    if (!PIX.on) return drawIngredientHD(ctx, id, size, t);
+    let c = pixIng.get(id);
+    if (!c) { const b = mkCanvas(BUF); drawIngredientHD(b.getContext("2d"), id, BUF, 0); c = pixelate(b, 40); pixIng.set(id, c); }
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 0, size, size); ctx.restore();
+  }
+  function drawDrink(ctx, id, size, t = 0) {
+    if (!PIX.on) return drawDrinkHD(ctx, id, size, t);
+    const fr = Math.floor(t * 6) % 24;
+    const k = id + "|" + fr;
+    let c = pixDrink.get(k);
+    if (!c) { const b = mkCanvas(BUF); drawDrinkHD(b.getContext("2d"), id, BUF, fr / 6); c = pixelate(b, 40); pixDrink.set(k, c); if (pixDrink.size > 400) pixDrink.delete(pixDrink.keys().next().value); }
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 0, size, size); ctx.restore();
+  }
+  function setStyle(style) { PIX.on = style !== "hd"; }
+
+  /* ---------- ingrédients seuls (rendu HD) ---------- */
+  function drawIngredientHD(ctx, id, size, t = 0) {
     const ing = ING[id];
     if (!ing) return;
     ctx.save();
@@ -1677,7 +1771,7 @@ window.CFDish = (() => {
   }
 
   /* ---------- boissons ---------- */
-  function drawDrink(ctx, id, size, t = 0) {
+  function drawDrinkHD(ctx, id, size, t = 0) {
     const d = DRK[id];
     if (!d) return;
     const L = d.look;
@@ -1803,5 +1897,5 @@ window.CFDish = (() => {
     x.restore();
   }
 
-  return { draw, icon, drawIngredient, drawDrink, plateKind, hash, rng, shade, mix, rgba };
+  return { draw, drawHD, icon, drawIngredient, drawDrink, plateKind, hash, rng, shade, mix, rgba, setStyle, get style() { return PIX.on ? "pixel" : "hd"; } };
 })();

@@ -11,7 +11,7 @@ Jeu de gestion de restaurant de cuisine du monde, dans le navigateur. HTML, CSS 
 - **Chef Mireille**, la mentore : un tutoriel guidé pas à pas, puis des conseils au fil du jeu.
 - **Service en direct** dans un restaurant en pixel art, vue 3/4 : cuisine, salle et bar animés, lumière qui change de 11 h à 23 h.
 - **Labo de recettes** : base, protéine, technique, légumes, sauce, garnitures. Note, nom, cuisine d'origine et prix conseillé en direct. **12 recettes légendaires** cachées (pad thaï, ramen, butter chicken, tacos al pastor…).
-- **Plats en HD** dessinés en code, couche par couche, avec vapeur, grésillement et flammes animés.
+- **Plats en pixel art** : chaque plat est dessiné en code, couche par couche, puis réduit en 64 × 64 pixels avec une palette resserrée et un contour d'un pixel, pour parler la même langue que le restaurant. Vapeur, grésillement et flammes restent animés. Le rendu HD d'origine reste disponible (`CFDish.setStyle("hd")`).
 - **Scène de présentation** de chaque plat : particules propres au pays (pétales de sakura pour le Japon, confettis pour le Mexique, soucis pour l'Inde…), flou de profondeur, rayons de lumière, ruban doré.
 - **Personnel** : cuisiniers, serveurs, barman avec vitesse, talent, endurance, fatigue et progression.
 - **Aménagement** : postes de cuisine, tables, tabourets, déco.
