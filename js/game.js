@@ -278,6 +278,7 @@ window.CFGame = (() => {
         { id: id("f"), type: "fourneau", x: 2, y: 2 }, { id: id("f"), type: "plan", x: 4, y: 2 }, { id: id("f"), type: "grill", x: 6, y: 2 },
         { id: id("f"), type: "table2", x: 12, y: 8 }, { id: id("f"), type: "table2", x: 16, y: 8 }, { id: id("f"), type: "table4", x: 21, y: 9 },
         { id: id("f"), type: "table2", x: 12, y: 12 }, { id: id("f"), type: "plante", x: 18, y: 12 },
+        { id: id("f"), type: "table2", x: 25, y: 9 }, { id: id("f"), type: "table2", x: 21, y: 13 },
         { id: id("f"), type: "tabouret", x: 22, y: 5 }, { id: id("f"), type: "tabouret", x: 24, y: 5 },
       ],
       stats: { served: 0, revenue: 0, groups: 0 },
