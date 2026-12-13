@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CookFactory · gestion de restaurant</title>
+  <meta name="description" content="CookFactory : gère ton restaurant de cuisine du monde. Crée tes recettes, découvre les plats légendaires, embauche ton équipe et lance le service.">
+  <meta name="theme-color" content="#17141c">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+  <div id="app" class="app" hidden>
+    <header class="hud">
+      <div class="logo">Cook<b>Factory</b></div>
+      <div class="hud__group">
+        <span class="chip" id="hud-day">Jour 1</span>
+        <span class="chip chip--clock" id="hud-clock">11:00</span>
+        <span class="chip chip--money" id="hud-money">0 €</span>
+        <span class="chip chip--stars" id="hud-stars" title="Réputation"></span>
+      </div>
+      <div class="hud__group hud__right">
+        <div class="speed" role="group" aria-label="Vitesse du jeu">
+          <button data-speed="0" title="Pause (Espace)">❚❚</button>
+          <button data-speed="1" class="is-on">▶</button>
+          <button data-speed="2">▶▶</button>
+          <button data-speed="3">▶▶▶</button>
+        </div>
+        <button class="btn btn--boost" id="btn-boost" title="Toute l'équipe va 50 % plus vite pendant 15 s (fatigue +12)">Coup de fouet</button>
+        <button class="btn btn--open" id="btn-open">Ouvrir le restaurant</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="view" id="view">
+        <canvas id="world" width="480" height="288" aria-label="Le restaurant"></canvas>
+        <div class="pop" id="pop" hidden></div>
+        <div class="buildbar" id="buildbar" hidden></div>
+      </div>
+      <section class="rail" aria-label="Commandes en cours">
+        <div class="rail__head"><b>Commandes</b><span id="rail-count"></span><small>Clique sur un ticket pour le passer en priorité.</small></div>
+        <div class="rail__list" id="rail"></div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <nav class="tabs" role="tablist" aria-label="Gestion">
+        <button role="tab" data-tab="service" aria-selected="true">Service</button>
+        <button role="tab" data-tab="carte">Carte</button>
+        <button role="tab" data-tab="labo">Labo</button>
+        <button role="tab" data-tab="equipe">Équipe</button>
+        <button role="tab" data-tab="amenager">Aménager</button>
+        <button role="tab" data-tab="encyclo">Encyclopédie</button>
+      </nav>
+      <div class="panel" id="panel"></div>
+    </aside>
+  </div>
+
+  <!-- écran d'accueil -->
+  <div class="start" id="start">
+    <canvas class="start__bg" id="start-bg"></canvas>
+    <div class="start__card">
+      <h1>Cook<b>Factory</b></h1>
+      <p>Ouvre ton restaurant de cuisine du monde. Invente tes recettes, découvre les douze plats légendaires, monte ton équipe et tiens le service jusqu'à 23 h.</p>
+      <div class="start__btns">
+        <button class="btn btn--big btn--primary" id="btn-new">Nouvelle partie</button>
+        <button class="btn btn--big" id="btn-continue" hidden>Continuer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- fenêtres -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal__close" id="modal-close" aria-label="Fermer">×</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+  <div class="show" id="show" hidden>
+    <canvas id="show-canvas"></canvas>
+    <div class="show__actions" id="show-actions"></div>
+  </div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/dish.js"></script>
+  <script src="js/showcase.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

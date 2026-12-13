@@ -1,0 +1,51 @@
+# CookFactory
+
+Jeu de gestion de restaurant de cuisine du monde, dans le navigateur. HTML, CSS et JavaScript, sans dépendance.
+
+- **Service en direct** dans un restaurant en pixel art, vue 3/4 : cuisine, salle et bar animés, lumière qui change de 11 h à 23 h.
+- **Labo de recettes** : base, protéine, technique, légumes, sauce, garnitures. Note, nom, cuisine d'origine et prix conseillé en direct. **12 recettes légendaires** cachées (pad thaï, ramen, butter chicken, tacos al pastor…).
+- **Plats en HD** dessinés en code, couche par couche, avec vapeur, grésillement et flammes animés.
+- **Scène de présentation** de chaque plat : particules propres au pays (pétales de sakura pour le Japon, confettis pour le Mexique, soucis pour l'Inde…), flou de profondeur, rayons de lumière, ruban doré.
+- **Personnel** : cuisiniers, serveurs, barman avec vitesse, talent, endurance, fatigue et progression.
+- **Aménagement** : postes de cuisine, tables, tabourets, déco.
+- **Encyclopédie** animée des plats, ingrédients et boissons.
+
+## Jouer en local
+
+```bash
+python3 -m http.server 8000
+```
+
+puis ouvrir http://localhost:8000. La partie est sauvegardée dans le navigateur.
+
+## Fichiers
+
+```
+index.html          structure de la page
+css/ui.css          interface
+js/data.js          contenu : ingrédients, techniques, légendaires, boissons, mobilier, clients
+js/dish.js          rendu HD des plats, ingrédients et boissons
+js/showcase.js      scène de présentation (particules par pays, lumières, ruban doré)
+js/world.js         restaurant en pixel art : plan, chemins, décor, personnages
+js/game.js          logique : recettes, service, personnel, réputation, sauvegarde
+js/ui.js            panneaux, labo, encyclopédie, bilan
+assets/sprites/     sprites pixel art (personnages et mobilier) + sprites.json
+tools/sprites.mts   script qui génère les sprites
+```
+
+## Sprites
+
+Les personnages et le mobilier sont dessinés par `tools/sprites.mts` avec le moteur de
+[pixel-art-mcp](https://github.com/davidkim9/pixel-art-mcp) (MIT) : palette indexée à rampes,
+formes au pixel près, ombrage automatique, contours, export PNG indexé.
+
+```bash
+git clone https://github.com/davidkim9/pixel-art-mcp /chemin/pixel-art-mcp
+PIXEL_ART_MCP=/chemin/pixel-art-mcp npx tsx tools/sprites.mts
+```
+
+Sans les sprites, le jeu se rabat sur des versions dessinées en code.
+
+## Modifier le contenu
+
+Tout se règle dans `js/data.js`. Une nouvelle recette légendaire, par exemple, s'ajoute dans `LEGENDS` avec la base, la protéine, la technique, la sauce et les éléments obligatoires.
