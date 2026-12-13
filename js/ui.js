@@ -165,7 +165,7 @@
     else { G.render(sctx, dt, drawBuildGhost); blit(dt); }
     updateTalk();
     hudAcc += dt;
-    if (hudAcc > 0.25) { hudAcc = 0; renderHud(); updateRail(); updateRoomBadges(); updateRoomPanel(); tutoTick(); }
+    if (hudAcc > 0.25) { hudAcc = 0; renderHud(); updateRail(); updateRoomBadges(); updateRoomPanel(); tutoTick(); renderGoals(); updateComboBar(); }
     const t = now / 1000;
     animated.forEach((c) => { if (!c.isConnected) animated.delete(c); else c._draw(t); });
     requestAnimationFrame(loop);
@@ -337,6 +337,11 @@
     $("#hud-money").textContent = money(S.money);
     $("#hud-money").style.color = S.money < 0 ? "var(--red)" : "";
     $("#hud-stars").innerHTML = starsHTML(G.starsOf(S.rep)).replace('class="stars"', "");
+    const need = G.xpNeed(S.level);
+    $("#hud-lvl b").textContent = `Niv. ${S.level}`;
+    $("#hud-lvl i").style.width = Math.min(100, (S.xp / need) * 100) + "%";
+    $("#hud-lvl small").textContent = S.picks.length ? `${S.picks.length} carte${S.picks.length > 1 ? "s" : ""} !` : `${S.xp} / ${need}`;
+    $("#hud-lvl").classList.toggle("has-pick", S.picks.length > 0);
     const open = L && L.open;
     $("#btn-open").hidden = !!open;
     $("#btn-boost").hidden = !open;
@@ -348,6 +353,7 @@
     }
   }
   $$(".speed button").forEach((b) => b.addEventListener("click", () => setSpeed(+b.dataset.speed)));
+  $("#hud-lvl").addEventListener("click", () => { if (G.S.picks.length) openPick(); else { bureauTab = "cartes"; switchRoom("bureau"); } });
   function setSpeed(v) {
     const L = G.live;
     if (!L) return;
@@ -373,6 +379,7 @@
     G.startDay();
     switchRoom("salle");
     showBanner("event", `Jour ${S.day} · le restaurant est ouvert !`);
+    FX.wind({ n: 18, color: "#fff2d8", leaves: ["#e8b84a", "#c8642e", "#8fbf5a"] });
     if (S.tuto >= 99) setTimeout(() => { const L = G.live; if (L && L.event) mentorSay(`${G.LN.EVENTS[L.event].title} : ${G.LN.EVENTS[L.event].text}`, 9000); else if (Math.random() < 0.4) mentorSay(G.LN.MENTOR.open[Math.floor(Math.random() * 2)], 5000); }, 900);
   });
   const stationName = (st) => (D.FURNITURE.find((f) => f.station === st) || {}).name || st;
@@ -389,6 +396,16 @@
     if (type === "regularIn") toast(`${data.name}, ton habitué·e, est de retour !`);
     if (type === "regularGift") { data.reg._new = true; showBanner("gift", data.text); }
     if (type === "regularLost") toast(`${data.name} ne reviendra plus… Ses dernières visites l'ont déçu·e.`);
+    if (type === "xp") renderHud();
+    if (type === "levelup") { renderHud(); showBanner("level", `Niveau ${data.level} ! Choisis une carte`); const r = $("#hud-lvl").getBoundingClientRect(); FX.levelUp(r.left + r.width / 2, r.top + r.height / 2); setTimeout(() => openPick(), 1100); }
+    if (type === "card") toast(`Carte obtenue : ${data.name}`);
+    if (type === "combo") updateCombo(data);
+    if (type === "goal") { showBanner("goal", `Objectif réussi : ${data.text} (+${data.cash} €)`); renderGoals(true); const r = $("#goals").getBoundingClientRect(); if (r.width) { FX.confetti(r.left + r.width / 2, r.top + 20, 40); FX.ring(r.left + r.width / 2, r.top + r.height / 2, { color: "#8fe3a8", radius: 160 }); } }
+    if (type === "allGoals") setTimeout(() => { showBanner("level", "Tous les objectifs du jour ! Bonus d'expérience"); const r = $("#goals").getBoundingClientRect(); FX.confetti(r.left + r.width / 2, r.top, 90); FX.rays(r.left + r.width / 2, r.top + r.height / 2, { color: "#ffd84a", radius: 300 }); }, 3700);
+    if (type === "goldIn") fxAtGroup(data.g, (p) => FX.goldArrive(p.x, p.y));
+    if (type === "vipIn") fxAtGroup(data.g, (p) => { FX.pillar(p.x, p.y, { color: "#ffffff", w: 46 }); FX.stars(p.x, p.y - 20, 10, "#ffffff"); });
+    if (type === "goldPaid") fxAtGroup(data.g, (p) => FX.goldPaid(p.x, p.y), true);
+    if (type === "regularNew") { const r = $("#view").getBoundingClientRect(); FX.hearts(r.left + r.width / 2, r.top + r.height / 2, 22); }
   });
   function showBanner(kind, text) {
     const b = $("#banner");
@@ -604,7 +621,7 @@
 
   /* ----- le bureau ----- */
   function panelBureau(p) {
-    const tabs = [["comptes", "Comptes"], ["recrutement", "Recrutement"], ["habitues", "Habitués"], ["journal", "Journal"], ["aide", "Aide"]];
+    const tabs = [["cartes", "Cartes"], ["comptes", "Comptes"], ["recrutement", "Recrutement"], ["habitues", "Habitués"], ["journal", "Journal"], ["aide", "Aide"]];
     p.innerHTML = `<h2>Le bureau</h2><p class="lead">Clique sur les objets du bureau, ou choisis une rubrique.</p><div class="subtabs" role="tablist"></div><div id="bureau-body"></div>`;
     tabs.forEach(([k, label]) => {
       const b = el("button", bureauTab === k ? "is-on" : "", esc(label));
@@ -613,7 +630,24 @@
       $(".subtabs", p).append(b);
     });
     const body = $("#bureau-body", p);
-    ({ comptes: secComptes, recrutement: panelEquipe, habitues: secHabitues, journal: secJournal, aide: secAide }[bureauTab] || secComptes)(body);
+    ({ cartes: secCartes, comptes: secComptes, recrutement: panelEquipe, habitues: secHabitues, journal: secJournal, aide: secAide }[bureauTab] || secComptes)(body);
+  }
+  function secCartes(b) {
+    const S = G.S;
+    const need = G.xpNeed(S.level);
+    const owned = Object.values(S.cards).reduce((a, n) => a + n, 0);
+    b.innerHTML = `<div class="card"><div class="row"><div class="grow"><b>Niveau ${S.level}</b><div class="tiny">${S.xp} / ${need} XP · ${S.rerolls} relance${S.rerolls > 1 ? "s" : ""} · série de ${S.streak || 0} jour${(S.streak || 0) > 1 ? "s" : ""} rentable${(S.streak || 0) > 1 ? "s" : ""} (+${Math.min(30, (S.streak || 0) * 3)} % d'XP)</div></div></div><div class="meter" style="margin-top:8px"><i style="width:${(S.xp / need) * 100}%;background:#6fb8ff"></i></div></div>
+      ${S.picks.length ? `<button class="btn btn--primary" id="open-picks" style="width:100%;margin-bottom:10px">Ouvrir ${S.picks.length} carte${S.picks.length > 1 ? "s" : ""} en attente</button>` : ""}
+      <p class="tiny" style="margin:4px 0 10px">Chaque niveau te fait choisir 1 carte parmi 3. Plus ton niveau monte, plus les cartes rares, épiques et légendaires apparaissent.</p>
+      <h3>Ta collection · ${owned} carte${owned > 1 ? "s" : ""}</h3><div class="collection"></div>`;
+    const col = $(".collection", b);
+    const list = CC.CARDS.filter((c) => S.cards[c.id]);
+    if (!list.length) col.innerHTML = `<div class="tiny">Pas encore de carte. Monte de niveau en servant tes clients, ou achète un paquet.</div>`;
+    list.forEach((c) => col.append(cardEl(c, S.cards[c.id], { small: true })));
+    const total = CC.CARDS.length;
+    col.insertAdjacentHTML("afterend", `<p class="tiny" style="margin-top:8px">${list.length} cartes différentes sur ${total}. Les légendaires sont très rares : elles apparaissent surtout aux niveaux élevés.</p>`);
+    const op = $("#open-picks", b);
+    if (op) op.addEventListener("click", openPick);
   }
   function secComptes(b) {
     const S = G.S;
@@ -900,6 +934,16 @@
   function playShow(o, actions = []) {
     const box = $("#show");
     box.hidden = false;
+    // ambiance de la présentation : froid qui monte, chaleur, lumière divine
+    const rc = o.recipe || {};
+    const tech = G.TECH[rc.tech] || {};
+    const cold = rc.tech === "cru" || (rc.base === "salade" && !tech.hot);
+    const hot = ["flambe", "grille", "frit", "roti"].includes(rc.tech);
+    setTimeout(() => {
+      if (cold) FX.frost({ dur: 3.4, y: innerHeight * 0.6 });
+      else if (hot) FX.heat({ dur: 3, y: innerHeight * 0.6 });
+      if (o.legendary) { FX.divine({ dur: 3, n: 6 }); FX.wind({ n: 12, color: "#fff2c0" }); }
+    }, 300);
     if (!show) show = CFShowcase.create($("#show-canvas"));
     show.play(o);
     const act = $("#show-actions");
@@ -1021,6 +1065,10 @@
       subtitle: `${D.CUISINES[rec.cuisine].name} · qualité ${rec.quality}/100 · prix conseillé ${rec.price} €`,
     }, [{ label: "Ajouter à la carte", primary: true, fn: addToMenu }]);
     if (newLegend) renderHud();
+    const hot = !!(G.TECH[rec.tech] && G.TECH[rec.tech].hot) && ["flambe", "grille", "frit", "roti"].includes(rec.tech);
+    const cold = rec.tech === "cru" || (rec.base === "salade" && !G.TECH[rec.tech].hot);
+    if (newLegend) setTimeout(() => FX.legend(false, false), 250);
+    else if (newClassic) setTimeout(() => FX.classic(false, false), 250);
   }
 
   /* ----- encyclopédie ----- */
@@ -1123,6 +1171,10 @@
         <div>
           <div class="card mentorline"><b>Chef Mireille</b><div class="tiny">${esc(G.LN.MENTOR[r.profit >= 0 && r.sat >= 60 ? "goodDay" : "badDay"][r.day % 2])}</div></div>
           <div class="end-stats"><div><b>${r.regulars || 0}</b><small>habitués venus</small></div><div><b>${r.newRegulars || 0}</b><small>nouveaux habitués</small></div><div><b>${r.minis || 0}</b><small>coups de main</small></div></div>
+          <div class="chest chest--${r.chest.stars}"><div class="chest__box" aria-hidden="true"><i></i></div><div><b>Coffre du soir</b><div class="chest__stars">${[1, 2, 3].map((i) => `<span class="${i <= r.chest.stars ? "on" : ""}">★</span>`).join("")}</div><div class="tiny">${r.chest.rewards.length ? "Contient : " + esc(r.chest.rewards.join(" · ")) : "Vide… Sers 60 % de tes clients, finis dans le vert et réussis 2 objectifs."}</div></div></div>
+          <div class="end-stats"><div><b>+${r.xp || 0}</b><small>XP gagnée</small></div><div><b>×${r.bestCombo || 0}</b><small>meilleur combo</small></div><div><b>${r.streak}</b><small>jours rentables</small></div></div>
+          ${r.interest ? `<div class="ok">Intérêts du livret : +${money(r.interest)}</div>` : ""}
+          <h3>Objectifs</h3>${(r.goals || []).map((g) => `<div class="${g.done ? "ok" : "warn"}">${esc(g.text)} : ${g.done ? `réussi (+${g.cash} €, +${g.xp} XP)` : "manqué"}</div>`).join("")}
           ${lostAdvice(r)}
           ${r.ups.length ? `<h3>L'équipe progresse</h3>${r.ups.map((u) => `<div class="ok">${esc(u)}</div>`).join("")}` : ""}
           <h3>Avis des clients</h3>
@@ -1131,7 +1183,16 @@
         </div>
       </div>`;
     openModal(box, false);
-    $("#end-ok").addEventListener("click", () => { closeModal(); $("#event-chip").hidden = true; renderPanel(); renderRail(); renderHud(); });
+    setTimeout(() => {
+      const ch = $(".chest__box", box);
+      if (!ch) return;
+      const r = ch.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const st = (r && box.querySelectorAll(".chest__stars .on").length) || 0;
+      if (st >= 1) FX.burst(cx, cy, { n: 20 + st * 20, color: ["#ffd84a", "#fff6b0"], speed: 260 + st * 80 });
+      if (st >= 2) FX.coins(cx, cy, 10 + st * 6);
+      if (st >= 3) { FX.rays(cx, cy, { color: "#ffd84a", radius: 320, dur: 2 }); FX.confetti(cx, cy, 60); FX.flash("#fff2c0", 0.3, 0.5); }
+    }, 900);
+    $("#end-ok").addEventListener("click", () => { closeModal(); $("#event-chip").hidden = true; renderPanel(); renderRail(); renderHud(); if (G.S.picks.length) setTimeout(openPick, 300); });
   }
 
   function lostAdvice(r) {
@@ -1156,6 +1217,145 @@
     $("#help-ok").addEventListener("click", closeModal);
   }
 
+  /* ================= EFFETS ================= */
+  const FX = window.CFFX;
+  // position écran d'un groupe de clients (ou du centre de la vue s'il n'est pas visible)
+  function fxAtGroup(g, fn, fallback) {
+    const m = g && g.members && g.members[0];
+    const vr = $("#view").getBoundingClientRect();
+    if (m && room !== "bureau" && ROOMS[room].rect) {
+      const rc = ROOMS[room].rect;
+      const inRoom = m.x >= rc[0] - 0.5 && m.x <= rc[0] + rc[2] && m.y >= rc[1] - 0.5 && m.y <= rc[1] + rc[3] + 1;
+      if (inRoom) {
+        const wr = world.getBoundingClientRect();
+        const p = toScreen(m.x * Wd.T + 8, m.y * Wd.T + 4);
+        fn({ x: wr.left + world.clientLeft + p.x, y: wr.top + world.clientTop + p.y });
+        return;
+      }
+    }
+    if (fallback) fn({ x: vr.left + vr.width / 2, y: vr.top + vr.height / 2 });
+  }
+
+  /* ================= OBJECTIFS, COMBO ================= */
+  function renderGoals(force) {
+    const box = $("#goals"), L = G.live;
+    const show = L && L.open && L.goals && room !== "bureau";
+    box.hidden = !show;
+    if (!show) return;
+    const key = L.goals.map((g) => `${g.prog}|${g.done}|${g.failed}`).join();
+    if (!force && box._k === key) return;
+    box._k = key;
+    $("ol", box).innerHTML = L.goals.map((g) => {
+      const v = g.end ? g.prog : Math.min(g.prog, g.n);
+      const pct = g.end ? (g.failed ? 100 : 0) : (v / g.n) * 100;
+      const st = g.done ? "is-done" : g.failed ? "is-failed" : "";
+      return `<li class="${st}"><span>${esc(g.text)}</span><b>${g.done ? "Fait" : g.failed ? "Raté" : g.end ? `${v} / ${g.n}` : `${v} / ${g.n}`}</b><i><em style="width:${g.done ? 100 : pct}%"></em></i></li>`;
+    }).join("");
+  }
+  function updateCombo(d) {
+    const c = $("#combo");
+    if (!d.combo) { if (!c.hidden) { c.classList.add("is-broken"); setTimeout(() => { c.hidden = true; c.classList.remove("is-broken"); }, 600); } return; }
+    c.hidden = false;
+    $("span", c).textContent = d.combo;
+    c.classList.remove("is-pop"); void c.offsetWidth; c.classList.add("is-pop");
+    c.style.setProperty("--heat", Math.min(1, d.combo / 7));
+    const r = c.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    FX.burst(cx, cy, { n: 10 + d.combo * 6, color: d.combo >= 5 ? ["#ff5a1f", "#ffcf4a", "#fff2b0"] : ["#ffcf4a", "#ffffff"], speed: 200 + d.combo * 40, life: 0.9 });
+    FX.ring(cx, cy, { color: d.combo >= 5 ? "#ff8a2a" : "#ffd84a", radius: 60 + d.combo * 18, dur: 0.6 });
+    if (d.combo >= 5) FX.heat({ dur: 1.2, x: cx, y: cy + 40 });
+  }
+  function updateComboBar() {
+    const L = G.live, c = $("#combo");
+    if (!L || !L.open) { c.hidden = true; return; }
+    if (c.hidden) return;
+    $("em", c).style.width = Math.max(0, Math.min(100, (L.comboT / (32 * (1 + G.M.comboTime))) * 100)) + "%";
+  }
+
+  /* ================= CARTES ================= */
+  const CC = window.CF_CARDS;
+  function cardEl(c, count, opts = {}) {
+    const R = CC.RAR[c.r], F = CC.FAM[c.f];
+    const b = el(opts.button ? "button" : "div", `card3 r-${c.r}${opts.small ? " is-small" : ""}`);
+    b.style.setProperty("--rar", R.color);
+    b.style.setProperty("--tint", F.tint);
+    const owned = count || 0;
+    b.innerHTML = `<span class="card3__rar">${esc(R.name)}</span>
+      <span class="card3__icon"><svg viewBox="0 0 24 24" aria-hidden="true">${CC.ICON[F.icon]}</svg></span>
+      <b class="card3__name">${esc(c.name)}</b>
+      <span class="card3__desc">${esc(c.desc)}</span>
+      <span class="card3__foot"><span>${esc(F.name)}</span><span>${opts.next ? `${owned} → ${owned + 1}` : owned} / ${c.max}</span></span>`;
+    return b;
+  }
+  let pickOpen = false, pickCards = null, pickPaused = false, auras = [], revealTimers = [];
+  const RANK = { commune: 0, rare: 1, epique: 2, legendaire: 3 };
+  function stopAuras() { auras.forEach((f) => f()); auras = []; revealTimers.forEach(clearTimeout); revealTimers = []; }
+  function openPick() {
+    const S = G.S;
+    if (!S.picks.length) return;
+    if (!$("#modal").hidden || !$("#show").hidden || $(".mini")) { setTimeout(openPick, 1200); return; }
+    const p0 = S.picks[0];
+    if (!pickOpen) {
+      pickOpen = true;
+      pickCards = G.rollCards(p0);
+      const L = G.live;
+      if (L && L.open && !L.paused) { L.paused = true; pickPaused = true; renderHud(); }
+    }
+    if (!pickCards.length) { G.skipPick(); pickOpen = false; return; }
+    const kick = { level: "Niveau supérieur", goals: "Objectifs du jour remplis", chest: "Coffre du soir" }[p0.src] || "Nouvelle carte";
+    $("#pick-kicker").textContent = kick;
+    $("#pick-title").textContent = p0.src === "level" ? `Niveau ${p0.level} !` : "Une carte en cadeau !";
+    const box = $("#pick-cards");
+    stopAuras();
+    box.innerHTML = "";
+    const els = pickCards.map((c, i) => {
+      const b = cardEl(c, S.cards[c.id], { button: true, next: true });
+      b.classList.add("is-back");
+      b.disabled = true;
+      b.style.animationDelay = i * 0.12 + "s";
+      b.insertAdjacentHTML("beforeend", `<span class="card3__back" aria-hidden="true"><i></i></span>`);
+      b.addEventListener("click", () => { if (!b.classList.contains("is-back")) choose(c, b); });
+      const slot = el("div", `cardslot r-${c.r}`, `<span class="aura" aria-hidden="true"></span>`);
+      slot.append(b);
+      box.append(slot);
+      return { c, b, slot };
+    });
+    // on retourne les cartes une à une, la plus rare en dernier pour le suspense
+    const order = els.slice().sort((p, q) => RANK[p.c.r] - RANK[q.c.r]);
+    order.forEach(({ c, b, slot }, k) => {
+      revealTimers.push(setTimeout(() => {
+        b.classList.remove("is-back"); b.classList.add("is-flip"); b.disabled = false;
+        slot.classList.add("is-revealed");
+        const r = b.getBoundingClientRect();
+        FX.reveal(r.left + r.width / 2, r.top + r.height / 2, c.r);
+        auras.push(FX.aura(b, c.r));
+      }, 650 + k * (RANK[c.r] >= 2 ? 650 : 420)));
+    });
+    $("#pick-reroll").textContent = `Relancer (${S.rerolls})`;
+    $("#pick-reroll").disabled = S.rerolls <= 0;
+    $("#pick").hidden = false;
+  }
+  function choose(c, b) {
+    const r = b.getBoundingClientRect();
+    FX.ring(r.left + r.width / 2, r.top + r.height / 2, { color: CC.RAR[c.r].color, radius: 300, width: 8 });
+    FX.burst(r.left + r.width / 2, r.top + r.height / 2, { n: 50, color: [CC.RAR[c.r].color, "#ffffff"], speed: 500 });
+    stopAuras();
+    b.classList.add("is-chosen");
+    $$("#pick-cards .cardslot").forEach((o) => { if (o !== b.parentNode) o.classList.add("is-gone"); else o.classList.add("is-picked"); });
+    setTimeout(() => { G.takeCard(c.id); afterPick(); }, 650);
+  }
+  function afterPick() {
+    stopAuras();
+    pickOpen = false; pickCards = null;
+    if (G.S.picks.length) { openPick(); return; }
+    $("#pick").hidden = true;
+    const L = G.live;
+    if (pickPaused && L) { L.paused = false; pickPaused = false; }
+    renderHud(); renderPanel();
+  }
+  $("#pick-reroll").addEventListener("click", () => { if (G.useReroll()) { FX.wind({ n: 14, color: "#e6dcff" }); pickCards = G.rollCards(G.S.picks[0]); openPick(); } });
+  $("#pick-skip").addEventListener("click", () => { G.skipPick(); toast("+40 € à la place d'une carte."); afterPick(); });
+
   /* ================= COUP DE MAIN (mini-jeux) ================= */
   function helpCook(tk) {
     if (!G.canMini(tk) || $(".mini")) return;
@@ -1165,12 +1365,14 @@
     L.paused = true;
     renderHud();
     CFMini.open($("#view"), {
-      kind: G.miniFor(tk), recipe: tk.recipe,
+      kind: G.miniFor(tk), recipe: tk.recipe, ease: G.M.miniZone,
       onDone: (score) => {
         if (!wasPaused) L.paused = false;
         renderHud();
         if (score == null) return;
         const b = G.finishMini(tk, score);
+        const vr = $("#view").getBoundingClientRect();
+        if (score >= 0.85) { FX.stars(vr.left + vr.width / 2, vr.top + vr.height / 2, 26); FX.ring(vr.left + vr.width / 2, vr.top + vr.height / 2, { color: "#ffd84a", radius: 260 }); FX.burst(vr.left + vr.width / 2, vr.top + vr.height / 2, { n: 40, color: ["#ffd84a", "#ffffff"], speed: 420 }); }
         if (b != null) toast(`${tk.recipe.name} : qualité ${b >= 0 ? "+" : ""}${b}, cuisson accélérée.`);
         updateRail();
       },
@@ -1235,6 +1437,6 @@
   }
 
   /* ---------- démarrage ---------- */
-  window.CFUI = { toast, playShow, openLab, openEncyclo };
+  window.CFUI = { toast, playShow, openLab, openEncyclo, openPick };
   Wd.loadSprites().finally(showStart);
 })();

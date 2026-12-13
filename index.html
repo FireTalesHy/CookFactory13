@@ -21,6 +21,7 @@
         <span class="chip chip--clock" id="hud-clock">11:00</span>
         <span class="chip chip--money" id="hud-money">0 €</span>
         <span class="chip chip--stars" id="hud-stars" title="Réputation"></span>
+        <button class="lvl" id="hud-lvl" title="Niveau du chef : chaque niveau donne une carte à choisir"><b>Niv. 1</b><span class="lvl__bar"><i></i></span><small></small></button>
       </div>
       <div class="hud__group hud__right">
         <div class="speed" role="group" aria-label="Vitesse du jeu">
@@ -49,6 +50,8 @@
         <div class="roomplate" id="roomplate"></div>
         <div class="office" id="office" hidden></div>
         <div class="banner" id="banner" hidden></div>
+        <div class="combo" id="combo" hidden><b>Combo ×<span>0</span></b><i><em></em></i></div>
+        <aside class="goals" id="goals" hidden aria-label="Objectifs du jour"><h4>Objectifs du jour</h4><ol></ol></aside>
         <div class="pop" id="pop" hidden></div>
         <div class="buildbar" id="buildbar" hidden></div>
         <div class="mentor" id="mentor" hidden>
@@ -93,13 +96,24 @@
     <canvas id="show-canvas"></canvas>
     <div class="show__actions" id="show-actions"></div>
   </div>
+  <div class="pick" id="pick" hidden>
+    <div class="pick__inner" role="dialog" aria-modal="true" aria-labelledby="pick-title">
+      <small class="pick__kicker" id="pick-kicker">Niveau supérieur</small>
+      <h2 id="pick-title">Niveau 2 !</h2>
+      <p class="pick__lead">Choisis une carte. Ses effets durent toute la partie et se cumulent.</p>
+      <div class="pick__cards" id="pick-cards"></div>
+      <div class="pick__actions"><button class="btn" id="pick-reroll">Relancer</button><button class="btn btn--ghost" id="pick-skip">Passer (+40 €)</button></div>
+    </div>
+  </div>
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
+  <script src="js/fx.js"></script>
   <script src="js/data.js"></script>
   <script src="js/lines.js"></script>
   <script src="js/dish.js"></script>
   <script src="js/showcase.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/game.js"></script>
   <script src="js/minigames.js"></script>
   <script src="js/ui.js"></script>

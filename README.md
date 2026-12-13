@@ -4,6 +4,9 @@
 
 Jeu de gestion de restaurant de cuisine du monde, dans le navigateur. HTML, CSS et JavaScript, sans dépendance.
 
+- **Niveaux et cartes** : servir, réussir des coups de main, découvrir des plats et fidéliser des habitués donne de l'expérience. À chaque niveau, tu choisis **1 carte parmi 3** (31 cartes, quatre raretés : commune, rare, épique, légendaire) dont les effets se cumulent : cuisson plus rapide, clients plus patients, pourboires, sous-chef fantôme, heure sup', étoile au guide… Les cartes se retournent une à une, la plus rare en dernier.
+- **Boucles d'accroche** : combo qui monte quand les clients repartent ravis (pourboires multipliés), 3 objectifs du jour calés sur tes résultats, clients dorés, coffre du soir jusqu'à 3 étoiles, série de jours rentables qui booste l'expérience. Un service dure environ 3 minutes.
+- **Effets spéciaux** : auras et rayons selon la rareté des cartes, rayons divins et rafales de vent pour les plats légendaires, pilier de lumière et pluie de pièces pour les clients dorés, brume de givre pour les plats froids, braises pour les plats saisis, confettis, ondes de choc, tremblements.
 - **Une pièce par écran** : la salle, la cuisine, le bar et le bureau du chef, chacun avec sa vue et son panneau. Touches 1 à 4, et des pastilles signalent ce qui demande ton attention.
 - **Des PNJ vivants** : clients et équipe parlent dans des bulles (arrivée, commande, dégustation, impatience, adieux…). Des **habitués** reviennent, s'attachent à toi, font ta pub, te confient leurs recettes et finissent par venir avec des amis. Célébrités et critique gastronomique pimentent le service.
 - **Mini-jeux de cuisine** : clique sur « Aider » pour couper, retourner, frire ou remuer toi-même. Plat meilleur, cuisson plus rapide.
@@ -35,6 +38,8 @@ puis ouvrir http://localhost:8000. La partie est sauvegardée dans le navigateur
 index.html          structure de la page
 css/ui.css          interface
 js/data.js          contenu : ingrédients, techniques, légendaires, classiques, boissons, mobilier, clients
+js/cards.js         les 31 cartes d'amélioration, raretés, tirage
+js/fx.js            effets spéciaux plein écran (particules, rayons, vent, givre, chaleur)
 js/lines.js         dialogues des clients, de l'équipe et de la mentore, événements, traits des habitués
 js/minigames.js     mini-jeux de cuisine (couper, retourner, frire, remuer)
 js/dish.js          rendu HD des plats, ingrédients et boissons

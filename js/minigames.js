@@ -22,7 +22,8 @@ window.CFMini = (() => {
   function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
   const grade = (s) => (s >= 0.85 ? "Parfait !" : s >= 0.6 ? "Bien joué !" : s >= 0.35 ? "Pas mal" : "Raté…");
 
-  function open(host, { kind, recipe, onDone }) {
+  function open(host, { kind, recipe, onDone, ease = 0 }) {
+    const E = 1 + ease;   // carte « Mandoline de pro » : zones plus larges
     kind = INFO[kind] ? kind : "stir";
     const box = document.createElement("div");
     box.className = "mini";
@@ -53,7 +54,7 @@ window.CFMini = (() => {
     // ---------- état propre à chaque geste ----------
     if (kind === "cut") { G.marks = Array.from({ length: 5 }, (_, i) => ({ x: 640 + i * 92 + Math.random() * 20, res: null })); G.speed = 150; G.chop = 0; }
     if (kind === "flip") { G.round = 0; G.zone = 0.3 + Math.random() * 0.4; G.ph = Math.random() * 3; G.freq = 1.6; G.air = 0; }
-    if (kind === "fry") { G.v = 0.2; G.inZone = 0; G.dur = 6; G.lo = 0.55; G.hi = 0.76; }
+    if (kind === "fry") { G.v = 0.2; G.inZone = 0; G.dur = 6; G.lo = 0.655 - 0.105 * E; G.hi = 0.655 + 0.105 * E; }
     if (kind === "stir") { G.round = 0; G.r = 150; G.target = 58; G.speed = 95; G.spoon = 0; }
 
     const pop = (txt) => { st.msg = txt; st.msgT = 0.7; };
@@ -65,16 +66,16 @@ window.CFMini = (() => {
         G.chop = 0.18;
         let best = null, bd = 1e9;
         G.marks.forEach((m) => { if (m.res == null) { const d = Math.abs(m.x - 300); if (d < bd) { bd = d; best = m; } } });
-        if (best && bd < 46) { best.res = bd < 7 ? 1 : bd < 17 ? 0.7 : bd < 30 ? 0.35 : 0.08; result(best.res); }
+        if (best && bd < 46 * E) { best.res = bd < 7 * E ? 1 : bd < 17 * E ? 0.7 : bd < 30 * E ? 0.35 : 0.08; result(best.res); }
         else pop("Trop tôt !");
       } else if (kind === "flip") {
         const c = (Math.sin(st.t * G.freq * TAU / 2 + G.ph) + 1) / 2;
         const d = Math.abs(c - G.zone);
-        result(d < 0.035 ? 1 : d < 0.11 ? 0.7 : d < 0.18 ? 0.35 : 0.05);
+        result(d < 0.035 * E ? 1 : d < 0.11 * E ? 0.7 : d < 0.18 * E ? 0.35 : 0.05);
         G.air = 0.6; G.round++; G.zone = 0.22 + Math.random() * 0.56; G.freq += 0.45;
       } else if (kind === "stir") {
         const d = Math.abs(G.r - G.target);
-        result(d < 5 ? 1 : d < 12 ? 0.7 : d < 22 ? 0.35 : 0.05);
+        result(d < 5 * E ? 1 : d < 12 * E ? 0.7 : d < 22 * E ? 0.35 : 0.05);
         G.round++; G.r = 150; G.speed += 22; G.target = 46 + Math.random() * 30;
       }
     }
@@ -185,8 +186,8 @@ window.CFMini = (() => {
       const gx = 60, gy = 262, gw = 440;
       rr(x, gx, gy, gw, 18, 9); x.fillStyle = "#1a1210"; x.fill();
       const zx = gx + G.zone * gw;
-      x.fillStyle = "rgba(90,200,110,0.85)"; x.fillRect(zx - 0.11 * gw, gy + 2, 0.22 * gw, 14);
-      x.fillStyle = "#ffd75a"; x.fillRect(zx - 0.035 * gw, gy + 2, 0.07 * gw, 14);
+      x.fillStyle = "rgba(90,200,110,0.85)"; x.fillRect(zx - 0.11 * E * gw, gy + 2, 0.22 * E * gw, 14);
+      x.fillStyle = "#ffd75a"; x.fillRect(zx - 0.035 * E * gw, gy + 2, 0.07 * E * gw, 14);
       const c = (Math.sin(st.t * G.freq * TAU / 2 + G.ph) + 1) / 2;
       x.fillStyle = "#fff"; x.beginPath(); x.moveTo(gx + c * gw, gy - 4); x.lineTo(gx + c * gw - 7, gy - 14); x.lineTo(gx + c * gw + 7, gy - 14); x.fill();
       x.fillRect(gx + c * gw - 1.5, gy, 3, 18);

@@ -697,6 +697,15 @@ window.CFWorld = (() => {
     const L = p.look || {};
     if (L.shades) { R(x, "#111", px + 5, py - 5, 3, 2); R(x, "#111", px + 9, py - 5, 3, 2); R(x, "#111", px + 8, py - 5, 1, 1); }
     if (p.critic) { R(x, "#2a2a32", px + 4, py - 10, 9, 2); R(x, "#2a2a32", px + 6, py - 11, 5, 1); R(x, "#2a2a32", px + 8, py - 12, 1, 1); }
+    if (p.group && p.group.gold) {
+      // client doré : paillettes qui tournent autour de lui
+      for (let i = 0; i < 4; i++) {
+        const ang = t * 2.5 + i * 1.57 + p.phase;
+        const sx = px + 7 + Math.cos(ang) * 8, sy = py - 2 + Math.sin(ang) * 5;
+        R(x, i % 2 ? "#fff6b0" : "#ffd84a", sx, sy, 1 + (i % 2), 1 + (i % 2));
+      }
+      R(x, "rgba(255,216,74,0.35)", px + 3, py + 12, 10, 3);
+    }
     if (p.star && p.group) {
       const by = py - 17 + Math.sin(t * 3 + p.phase) * 1;
       if (p.group.vip) {

@@ -12,7 +12,8 @@ window.CFGame = (() => {
   const T = Wd.T;
   const SAVE_KEY = "cookfactory-save-v1";
   const OPEN_H = 11, LAST_H = 22, CLOSE_H = 23;
-  const SEC_PER_HOUR = 20;           // 1 heure de jeu = 20 s à vitesse 1
+  const SEC_PER_HOUR = 20;           // 1 heure de jeu = 20 s de simulation
+  const TEMPO = 1.33;                // la simulation tourne 33 % plus vite : un service dure environ 3 minutes
   const MAX_MENU = 6;
 
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -153,6 +154,90 @@ window.CFGame = (() => {
   const mentor = (key, once) => { if (once && !flag("m_" + key)) return; emit("mentor", { key, text: pick(LN.MENTOR[key]) }); };
   const recipeName = (rid) => (S.recipes.find((r) => r.id === rid) || {}).name || "";
 
+  /* ----- progression : niveaux, cartes, objectifs ----- */
+  const CC = window.CF_CARDS;
+  let M = CC.mods({});
+  function refreshMods() { M = CC.mods(S.cards || {}); }
+  const lastH = () => LAST_H + M.hours, closeH = () => CLOSE_H + M.hours;
+  function xpNeed(lv) { return Math.round(40 + (lv - 1) * 16 + Math.pow(Math.max(0, lv - 1), 1.45) * 4); }
+  function gainXP(n, x, y) {
+    if (!S || n <= 0) return;
+    n = Math.max(1, Math.round(n * (1 + M.xp) * (1 + Math.min(0.3, (S.streak || 0) * 0.03))));
+    S.xp += n;
+    if (live) { live.day.xp = (live.day.xp || 0) + n; if (x != null) live.floats.push({ x, y, text: `+${n} XP`, t: 1.4, col: "#9fd7ff" }); }
+    while (S.xp >= xpNeed(S.level)) {
+      S.xp -= xpNeed(S.level);
+      S.level++;
+      S.rerolls += 1 + M.reroll;
+      S.picks.push({ src: "level", level: S.level, boost: Math.min(0.5, S.level * 0.025) });
+      emit("levelup", { level: S.level });
+    }
+    emit("xp");
+  }
+  function rollCards(pick0) {
+    const boost = pick0 ? pick0.boost || 0 : 0;
+    let cards = CC.roll(S.cards, 3, boost);
+    if (pick0 && pick0.noCommon) {
+      const better = CC.roll(S.cards, 12, 0.6).filter((c) => c.r !== "commune");
+      cards = [...better.slice(0, 3), ...cards].filter((c, i, a) => a.indexOf(c) === i).slice(0, 3);
+    }
+    return cards;
+  }
+  function takeCard(cardId) {
+    S.cards[cardId] = (S.cards[cardId] || 0) + 1;
+    S.picks.shift();
+    refreshMods();
+    save();
+    emit("card", CC.BY[cardId]);
+  }
+  function skipPick() { S.picks.shift(); S.money += 40; save(); emit("money"); }
+  function useReroll() { if (S.rerolls <= 0) return false; S.rerolls--; save(); return true; }
+  // objectifs du jour
+  function makeGoals() {
+    const lv = S.level;
+    const recent = S.history.slice(-3);
+    const avg = (k, d) => (recent.length ? recent.reduce((a, h) => a + (h[k] || 0), 0) / recent.length : d);
+    const served = Math.max(6, Math.round(avg("served", 8) * 1.1) + 1);
+    const menuCuisines = [...new Set(S.menu.map((rid) => (S.recipes.find((r) => r.id === rid) || {}).cuisine).filter(Boolean))];
+    const T = [
+      { k: "serve", text: (n) => `Servir ${n} clients`, n: Math.min(50, served) },
+      { k: "earn", text: (n) => `Encaisser ${n} €`, n: Math.round(Math.max(120, avg("rev", 150) * 1.1) / 10) * 10 },
+      { k: "perfect", text: (n) => `Réussir ${n} coup${n > 1 ? "s" : ""} de main parfait${n > 1 ? "s" : ""}`, n: Math.min(6, 1 + Math.floor(lv / 4)) },
+      { k: "combo", text: (n) => `Atteindre un combo de ×${n}`, n: Math.min(5 + M.comboMax, 2 + Math.floor(lv / 5)) },
+      { k: "happy", text: (n) => `Rendre ${n} clients ravis`, n: Math.max(2, Math.round(served * 0.35)) },
+      { k: "calm", text: (n) => `Finir avec au plus ${n} clients fâchés`, n: Math.max(2, Math.round(avg("lost", 8) * 0.8)), end: true },
+    ];
+    if (menuCuisines.length) { const c = pick(menuCuisines); T.push({ k: "cuisine", c, text: (n) => `Servir ${n} plats de ${D.CUISINES[c].name}`, n: Math.max(2, Math.round(served / (menuCuisines.length + 1))) }); }
+    const chosen = [];
+    while (chosen.length < 3 && T.length) chosen.push(T.splice(Math.floor(Math.random() * T.length), 1)[0]);
+    return chosen.map((t) => ({ k: t.k, c: t.c, n: t.n, text: t.text(t.n), end: !!t.end, done: false, prog: 0, xp: 25 + lv * 5, cash: 40 + lv * 10 }));
+  }
+  function goalValue(g) {
+    const d = live.day;
+    return { serve: d.served, earn: Math.round(d.revenue + d.tips), perfect: d.perfect, combo: d.bestCombo, happy: d.happy, calm: d.lost, cuisine: (d.byCuisine || {})[g.c] || 0 }[g.k] || 0;
+  }
+  function checkGoals(final) {
+    if (!live || !live.goals) return;
+    live.goals.forEach((g) => {
+      if (g.done || g.failed) return;
+      g.prog = goalValue(g);
+      if (g.end) { if (g.prog > g.n) g.failed = true; else if (final) complete(g); return; }
+      if (g.prog >= g.n) complete(g);
+    });
+  }
+  function complete(g) {
+    g.done = true;
+    S.money += g.cash;
+    gainXP(g.xp);
+    emit("goal", g);
+    emit("money");
+    if (live.goals.every((x) => x.done) && !live.allGoals) {
+      live.allGoals = true;
+      gainXP(40 + S.level * 6);
+      emit("allGoals");
+    }
+  }
+
   function starsOf(rep) { return clamp(1 + rep / 25, 1, 5); }
   function unlockedLevel() { return Math.floor(starsOf(S.rep) + 0.001) - 1; } // 0 à 4
 
@@ -203,7 +288,9 @@ window.CFGame = (() => {
       secrets: [],
       flags: {},
       chefName: "Chef",
+      level: 1, xp: 0, cards: {}, picks: [], rerolls: 1, packs: {}, streak: 0, bestCombo: 0,
     };
+    refreshMods();
     starter.forEach((r) => addRecipe(r, null, true));
     S.menu = S.recipes.map((r) => r.id);
     S.staff[0].specialty = "cn";
@@ -217,10 +304,10 @@ window.CFGame = (() => {
     const rec = { id: id("r"), name: name || (ev.legend ? ev.legend.name : ev.classic ? ev.classic.name : autoName(r)), base: r.base, proteine: r.proteine, tech: r.tech, legumes: [...(r.legumes || [])], sauce: r.sauce, garnitures: [...(r.garnitures || [])], quality: ev.quality, cost: ev.cost, price: ev.price, cuisine: ev.cuisine, legend: ev.legend ? ev.legend.id : null, classic: ev.classic ? ev.classic.id : null, created: S.day };
     S.recipes.push(rec);
     let newLegend = false;
-    if (ev.legend && !S.legends.includes(ev.legend.id)) { S.legends.push(ev.legend.id); newLegend = true; S.rep = clamp(S.rep + 4, 0, 100); }
+    if (ev.legend && !S.legends.includes(ev.legend.id)) { S.legends.push(ev.legend.id); newLegend = true; S.rep = clamp(S.rep + 4, 0, 100); if (!silent) gainXP(60); }
     S.classics = S.classics || [];
     let newClassic = false;
-    if (ev.classic && !S.classics.includes(ev.classic.id)) { S.classics.push(ev.classic.id); newClassic = true; S.rep = clamp(S.rep + 1, 0, 100); }
+    if (ev.classic && !S.classics.includes(ev.classic.id)) { S.classics.push(ev.classic.id); newClassic = true; S.rep = clamp(S.rep + 1, 0, 100); if (!silent) gainXP(25); }
     if (!silent) save();
     return { rec, newLegend, newClassic, ev };
   }
@@ -242,6 +329,8 @@ window.CFGame = (() => {
       S.secrets = S.secrets || [];
       S.flags = S.flags || {};
       if (S.tuto == null) S.tuto = 99;   // anciennes parties : pas de tutoriel
+      if (S.level == null) Object.assign(S, { level: 1, xp: 0, cards: {}, picks: [], rerolls: 1, packs: {}, streak: 0, bestCombo: 0 });
+      refreshMods();
       uid = 1 + Math.max(0, ...[...S.recipes, ...S.staff, ...S.furniture, ...(S.candidates || [])].map((o) => parseInt(String(o.id).slice(1)) || 0));
       rebuild();
       return true;
@@ -299,6 +388,9 @@ window.CFGame = (() => {
       event: null, evDone: false, evHour: 0, chatAcc: 0, passFullT: 0,
     };
     live.day.minis = 0; live.day.regulars = 0; live.day.newRegulars = 0;
+    Object.assign(live.day, { perfect: 0, happy: 0, bestCombo: 0, byCuisine: {}, xp: 0, golds: 0, arrivals: 0 });
+    live.combo = 0; live.comboT = 0; live.vipDone = false; live.allGoals = false;
+    live.goals = makeGoals();
     // événement du jour (à partir du jour 2)
     const stars = starsOf(S.rep);
     if (S.day >= 2 && Math.random() < 0.6) {
@@ -334,7 +426,7 @@ window.CFGame = (() => {
     const dx = tx - a.x, dy = ty - a.y;
     const dist = Math.hypot(dx, dy);
     let sp = a.kind === "staff" ? 2.6 + a.staff.speed * 0.35 : 2.4;
-    if (a.kind === "staff") sp *= staffFactor(a);
+    if (a.kind === "staff") sp *= staffFactor(a) * (a.staff.role === "waiter" ? 1 + M.waiterSpeed : 1);
     const mv = sp * dt;
     a.moving = true;
     if (Math.abs(dx) > Math.abs(dy)) a.dir = dx > 0 ? "right" : "left"; else a.dir = dy > 0 ? "down" : "up";
@@ -365,7 +457,7 @@ window.CFGame = (() => {
   function spawnGroup(opt = {}) {
     const stars = starsOf(S.rep);
     let type = opt.type, reg = null;
-    if (!type && (S.regulars || []).length && Math.random() < 0.16 + S.regulars.length * 0.025) {
+    if (!type && (S.regulars || []).length && Math.random() < (0.16 + S.regulars.length * 0.025) * (1 + M.regular)) {
       reg = pickRegular();
       if (reg) type = TYPE(reg.type);
     }
@@ -383,6 +475,8 @@ window.CFGame = (() => {
     if (reg) size = reg.fan ? Math.round(rand(2, 4)) : Math.random() < 0.6 ? 1 : 2;
     const favs = reg ? [reg.cuisine, reg.cuisine] : [pick(Object.keys(D.CUISINES)), pick(Object.keys(D.CUISINES))];
     const g = { id: id("g"), type, size, favs, bar: toBar, members: [], state: "arriving", patience: 100, table: null, orders: [], timer: 0, offered: false, regular: reg, vip: type.id === "vip" };
+    if (!reg && !g.vip && type.id !== "critique" && Math.random() < 0.05 * (1 + M.gold)) g.gold = true;
+    live.day.arrivals += size;
     for (let i = 0; i < size; i++) {
       const look = i === 0 && reg ? reg.look : makeLook("customer");
       if (i === 0 && g.vip) { look.shades = true; look.shirt = "#f2c94c"; }
@@ -398,6 +492,8 @@ window.CFGame = (() => {
     else say(lead, cl("arrive", type.id), {}, type.id === "critique" || g.vip ? 1 : 0.45);
     if (type.id === "critique") { mentor("critic"); emit("banner", { kind: "critic", text: "Le critique gastronomique est arrivé !" }); }
     if (g.vip) { mentor("vip"); emit("banner", { kind: "vip", text: "Une célébrité entre dans la salle !" }); }
+    if (g.gold) { emit("banner", { kind: "gold", text: "Un client doré ! Sers-le bien pour un gros bonus." }); emit("goldIn", { g }); }
+    if (g.vip) emit("vipIn", { g });
     return g;
   }
 
@@ -439,7 +535,7 @@ window.CFGame = (() => {
     const trait = g.regular ? g.regular.trait : null;
     const regBonus = g.regular ? 1 - g.regular.affection / 250 : 1;
     const ease = clamp(0.55 + (S.day - 1) * 0.12, 0.55, 1);   // les premiers jours, les clients sont indulgents
-    g.patience -= decay * ease * dt * (1.3 - g.type.patience * 0.3) * (g.offered ? 0.6 : 1) * (trait === "presse" ? 1.3 : 1) * (live.event === "pluie" ? 0.7 : 1) * regBonus;
+    g.patience -= decay * ease * dt * (1.3 - g.type.patience * 0.3) * (g.offered ? 0.6 : 1) * (trait === "presse" ? 1.3 : 1) * (live.event === "pluie" ? 0.7 : 1) * regBonus / (1 + M.patience);
     const lead = g.members[0];
     if (decay && g.patience < 55 && !g["said_" + g.state]) {
       g["said_" + g.state] = true;
@@ -453,7 +549,7 @@ window.CFGame = (() => {
         if (g.members.every((m) => !m.path.length)) g.state = "waitingTable";
         break;
       case "waitingTable": {
-        if (live.hour >= CLOSE_H - 0.3) { leave(g, true); break; }
+        if (live.hour >= closeH() - 0.3) { leave(g, true); break; }
         const f = freeTableFor(g);
         if (f) {
           g.table = f;
@@ -535,7 +631,7 @@ window.CFGame = (() => {
     if (g.state !== "waitingFood") return;
     if (g.orders.every((o) => o.served && o.drinkDone)) {
       g.state = "eating";
-      g.timer = g.eatT = rand(9, 14);
+      g.timer = g.eatT = rand(9, 14) / (1 + M.eat);
       say(pick(g.members), LN.C.served, {}, 0.5);
     }
   }
@@ -563,24 +659,41 @@ window.CFGame = (() => {
       n++;
     });
     let sat = n ? satSum / n : 50;
+    sat = clamp(sat + M.sat, 0, 100);
     const reg = g.regular, trait = reg ? reg.trait : null;
     if (reg) sat = clamp(sat + reg.affection / 20 - (trait === "difficile" ? 6 : 0), 0, 100);
-    if (g.vip) total = Math.round(total * 2);
-    let tip = Math.round(total * Math.max(0, (sat - 62) / 140));
+    total = Math.round(total * (1 + M.price));
+    if (g.vip) total = Math.round(total * 2 * (1 + 0.5 * M.vip));
+    total += Math.round(M.perClient * g.size);
+    // combo : les services réussis s'enchaînent
+    if (sat >= 70) {
+      live.combo = Math.min(5 + M.comboMax, live.combo + 1);
+      live.comboT = 32 * (1 + M.comboTime);
+      live.day.bestCombo = Math.max(live.day.bestCombo, live.combo);
+      S.bestCombo = Math.max(S.bestCombo || 0, live.combo);
+      emit("combo", { combo: live.combo, x: g.members[0].x * T + 8, y: g.members[0].y * T });
+    }
+    let tip = Math.round(total * Math.max(0, (sat - 62) / 140) * (1 + M.tips) * (1 + 0.15 * live.combo));
     if (reg) tip = Math.round(tip * (1 + reg.affection / 120) * (trait === "genereux" ? 2 : 1));
-    S.money += total + tip;
-    live.day.revenue += total;
+    let goldBonus = 0;
+    if (g.gold) { goldBonus = 30 + Math.round(total * 0.5); live.day.golds++; emit("banner", { kind: "gold", text: `Client doré servi : +${goldBonus} € !` }); emit("goldPaid", { g, bonus: goldBonus }); }
+    S.money += total + tip + goldBonus;
+    live.day.revenue += total + goldBonus;
+    if (sat >= 80) live.day.happy += g.size;
+    g.orders.forEach((o) => { const r = o.recipe && S.recipes.find((x) => x.id === o.recipe); if (r) live.day.byCuisine[r.cuisine] = (live.day.byCuisine[r.cuisine] || 0) + 1; });
+    gainXP(g.size * 5 + (sat >= 80 ? g.size * 3 : 0) + live.combo * 2 + (g.gold ? 35 : 0) + (g.vip ? 40 : 0) + (g.type.id === "critique" && sat >= 70 ? 50 : 0), g.members[0].x * T + 8, g.members[0].y * T - 18);
     live.day.tips += tip;
     live.day.sat.push(sat);
     live.day.served += g.size;
     S.stats.served += g.size;
     S.stats.revenue += total;
     const weight = g.type.id === "critique" ? 4 : g.vip ? 3 : 1;
-    S.rep = clamp(S.rep + ((sat - 52) / 28) * weight + (trait === "bavard" && sat > 60 ? 0.4 : 0), 0, 100);
+    const dRep = ((sat - 52) / 28) * weight;
+    S.rep = clamp(S.rep + (dRep > 0 ? dRep * (1 + M.rep) : dRep) + (trait === "bavard" && sat > 60 ? 0.4 : 0), 0, 100);
     const lead = g.members[0];
     if (reg) {
       reg.visits++; reg.lastDay = S.day; reg.lastSat = Math.round(sat);
-      reg.affection = clamp(reg.affection + (sat - 58) / 2.5, 0, 100);
+      reg.affection = clamp(reg.affection + ((sat - 58) / 2.5) * (sat > 58 ? 1 + M.regular * 0.5 : 1), 0, 100);
       say(lead, sat >= 55 ? LN.REG.pay : LN.REG.sad, {}, 1);
       if (reg.visits === 3) { S.rep = clamp(S.rep + 2, 0, 100); emit("regularGift", { reg, text: `${reg.name} a parlé de toi à ses amis : +2 de réputation.` }); }
       if (reg.visits === 5) {
@@ -614,6 +727,7 @@ window.CFGame = (() => {
     };
     S.regulars.push(reg);
     live.day.newRegulars++;
+    gainXP(15);
     say(g.members[0], LN.C.becomeRegular, {}, 1);
     emit("regularNew", reg);
     mentor("regular", true);
@@ -628,6 +742,7 @@ window.CFGame = (() => {
       S.rep = clamp(S.rep - (g.type.id === "critique" ? 6 : seatedOnce ? 1 : 0.25), 0, 100);
       g.members.forEach((m) => { m.bubble = "angry"; m.bubbleT = 2.5; });
       say(g.members[0], LN.C.angry, {}, 1);
+      if (live.combo > 0) { live.combo = 0; live.comboT = 0; emit("combo", { combo: 0, broken: true }); }
       if (g.regular) g.regular.affection = clamp(g.regular.affection - 15, 0, 100);
       if (S.day >= 1) mentor("firstAngry", true);
       live.day.reviews.push({ sat: 10, text: pick(["Trop d'attente, on est partis.", "Personne ne s'est occupé de nous.", "Une heure pour rien…"]) });
@@ -671,6 +786,7 @@ window.CFGame = (() => {
           tk.cook = s.id;
           a.task = { kind: "cook", ticket: tk, station: free.id, phase: "go" };
           say(a, LN.S.cookStart, { plat: tk.recipe.name }, 0.3);
+          if (M.autoMini && Math.random() < M.autoMini) setTimeout(() => { if (canMini(tk)) { finishMini(tk, 0.55 + Math.random() * 0.35, true); say(a, ["Le sous-chef fantôme m'aide !", "Tiens, le plat s'est fait tout seul ?"], {}, 0.6); } }, 600);
           const [sx, sy] = Wd.stationSpot(free);
           moveTo(a, sx, sy);
           emit("tickets");
@@ -685,9 +801,9 @@ window.CFGame = (() => {
       if (stepAgent(a, dt)) { a.task.phase = "cook"; a.dir = "up"; tk.progress = 0; }
     } else if (a.task.phase === "cook") {
       a.working = true;
-      const time = TECH[tk.recipe.tech].time * 0.62 * (1.3 - s.speed * 0.09);
+      const time = TECH[tk.recipe.tech].time * 0.62 * (1.3 - s.speed * 0.09) / (1 + M.cookSpeed);
       tk.progress += (dt * staffFactor(a)) / time;
-      a.fatigue += dt * (1.25 - s.stamina * 0.15) * 0.55;
+      a.fatigue += dt * (1.25 - s.stamina * 0.15) * 0.55 * (1 + M.fatigue);
       if (tk.progress >= 1) {
         a.working = false;
         const slot = freePassSlot();
@@ -700,7 +816,7 @@ window.CFGame = (() => {
         live.passSlots[slot] = tk;
         tk.slot = slot;
         tk.status = "plating";
-        tk.quality = clamp(tk.recipe.quality + (s.skill - 3) * 4 + (s.specialty === tk.recipe.cuisine ? 6 : 0) - Math.max(0, a.fatigue - 70) * 0.2 + (tk.bonus || 0), 1, 100);
+        tk.quality = clamp(tk.recipe.quality + (s.skill - 3) * 4 + (s.specialty === tk.recipe.cuisine ? 6 : 0) - Math.max(0, a.fatigue - 70) * 0.2 + (tk.bonus || 0) + M.quality, 1, 100);
         say(a, LN.S.cookDone, { plat: tk.recipe.name }, 0.25);
         a.task.phase = "pass";
         moveTo(a, 9, Wd.PASS_SLOTS[slot]);
@@ -712,7 +828,7 @@ window.CFGame = (() => {
         tk.status = "ready";
         tk.readyAt = live.clock;
         s.xp += 1;
-        const cost = tk.recipe.cost * (live.event === "marche" ? 0.7 : 1);
+        const cost = tk.recipe.cost * (live.event === "marche" ? 0.7 : 1) * (1 + M.ingCost);
         live.day.costs += cost;
         S.money -= cost;
         a.task = null;
@@ -740,12 +856,12 @@ window.CFGame = (() => {
       if (stepAgent(a, dt)) { a.task.phase = "make"; a.dir = "down"; a.task.t = 0; say(a, LN.S.barMake, { boisson: DRK[d.drink].name }, 0.3); }
     } else if (a.task.phase === "make") {
       a.working = true;
-      a.task.t += (dt * staffFactor(a)) / (3.4 - s.speed * 0.3);
-      a.fatigue += dt * 0.3;
+      a.task.t += (dt * staffFactor(a) * (1 + M.barSpeed)) / (3.4 - s.speed * 0.3);
+      a.fatigue += dt * 0.3 * (1 + M.fatigue);
       if (a.task.t >= 1) {
         a.working = false;
-        live.day.costs += DRK[d.drink].cost;
-        S.money -= DRK[d.drink].cost;
+        live.day.costs += DRK[d.drink].cost * (1 + M.ingCost);
+        S.money -= DRK[d.drink].cost * (1 + M.ingCost);
         s.xp += 1;
         if (d.bar) {
           d.status = "served";
@@ -848,7 +964,7 @@ window.CFGame = (() => {
           emit("tickets");
         }
       }
-      a.fatigue += dt * 0.25 * (1.25 - a.staff.stamina * 0.15);
+      a.fatigue += dt * 0.25 * (1.25 - a.staff.stamina * 0.15) * (1 + M.fatigue);
     } else if (tsk.kind === "drinkdeliver") {
       const d = tsk.drink;
       if (tsk.phase === "pick") {
@@ -885,20 +1001,24 @@ window.CFGame = (() => {
   /* ----- boucle du service ----- */
   function update(dtReal) {
     if (!live || !live.open || live.paused) return;
-    const dt = Math.min(0.1, dtReal) * live.speed;
-    live.clock += dt;
+    const dt = Math.min(0.1, dtReal) * live.speed * TEMPO;
+    live.clock += dt * (1 - M.slowTime);
     live.hour = OPEN_H + live.clock / SEC_PER_HOUR;
+    if (live.comboT > 0) { live.comboT -= dt; if (live.comboT <= 0 && live.combo) { live.combo = 0; emit("combo", { combo: 0 }); } }
+    live.goalAcc = (live.goalAcc || 0) + dt;
+    if (live.goalAcc > 0.5) { live.goalAcc = 0; checkGoals(false); }
+    if (M.vip > 0 && !live.vipDone && live.hour >= 18.5) { live.vipDone = true; spawnGroup({ type: VIP, size: 2 }); }
     if (live.boost > 0) live.boost -= dt;
     if (live.boostCd > 0) live.boostCd -= dt;
 
     // arrivées
-    if (live.hour < LAST_H) {
+    if (live.hour < lastH()) {
       const stars = starsOf(S.rep);
       const rush = 1 + 0.6 * Math.exp(-Math.pow((live.hour - 12.8) / 1.2, 2)) + 0.8 * Math.exp(-Math.pow((live.hour - 20) / 1.3, 2));
       const cooks = S.staff.filter((s) => s.role === "cook").length, waiters = S.staff.filter((s) => s.role === "waiter").length;
       const capacity = Math.min(1.6, 0.18 + Math.min(cooks, waiters * 1.5) * 0.4);
       const evMul = live.event === "pluie" ? 0.7 : live.event === "happyhour" && live.hour >= 18 && live.hour < 20 ? 1.35 : 1;
-      const perHour = (1.2 + stars * 0.9 + Math.min(8, decoScore() * 0.06)) * rush * Math.min(1.4, 0.4 + seatsTotal() / 16) * capacity * evMul;
+      const perHour = (1.2 + stars * 0.9 + Math.min(8, decoScore() * 0.06)) * rush * Math.min(1.4, 0.4 + seatsTotal() / 16) * capacity * evMul * (1 + M.arrivals);
       live.spawnAcc += (perHour / SEC_PER_HOUR) * dt;
       const waiting = live.groups.filter((g) => g.state === "waitingTable" || g.state === "arriving").length;
       while (live.spawnAcc >= 1) {
@@ -944,10 +1064,10 @@ window.CFGame = (() => {
     live.effects = live.effects.filter((e) => e.t > 0);
 
     // fermeture
-    if (live.hour >= CLOSE_H) {
+    if (live.hour >= closeH()) {
       live.groups.forEach((g) => { if (!["eating", "drinking", "leaving"].includes(g.state)) leave(g, true); });
     }
-    if (live.hour >= LAST_H && !live.groups.length) endDay();
+    if (live.hour >= lastH() && !live.groups.length) endDay();
   }
 
   function endDay() {
@@ -965,8 +1085,21 @@ window.CFGame = (() => {
         if (s[k] < 5) { s[k]++; s.salary += 8; ups.push(`${s.name} progresse (${k === "speed" ? "vitesse" : "talent"} ${s[k]}).`); }
       }
     });
-    const report = { day: S.day, ...live.day, salaries, sat, stars: starsOf(S.rep), ups, profit: live.day.revenue + live.day.tips - live.day.costs - salaries };
-    S.history.push({ day: S.day, profit: report.profit, sat: Math.round(sat), served: live.day.served });
+    checkGoals(true);
+    const profit0 = live.day.revenue + live.day.tips - live.day.costs - salaries;
+    S.streak = profit0 >= 0 ? (S.streak || 0) + 1 : 0;
+    const interest = M.interest ? Math.min(200, Math.round(Math.max(0, S.money) * M.interest)) : 0;
+    S.money += interest;
+    // coffre du soir : jusqu'à 3 étoiles
+    const goalsDone = live.goals.filter((g) => g.done).length;
+    const servedRate = live.day.served / Math.max(1, live.day.served + live.day.lost);
+    const chestStars = (servedRate >= 0.6 ? 1 : 0) + (profit0 >= 0 ? 1 : 0) + (goalsDone >= 2 ? 1 : 0);
+    const chest = { stars: chestStars, rewards: [] };
+    if (chestStars >= 1) { const c = 50 + S.level * 15; S.money += c; chest.rewards.push(`${c} €`); }
+    if (chestStars >= 2) { S.rerolls++; chest.rewards.push("1 relance"); }
+    if (chestStars >= 3) { const bx = 30 + S.level * 8; gainXP(bx); chest.rewards.push(`${bx} XP`); }
+    const report = { day: S.day, ...live.day, salaries, sat, stars: starsOf(S.rep), ups, profit: profit0, chest, interest, streak: S.streak, goals: live.goals, level: S.level };
+    S.history.push({ day: S.day, profit: report.profit, sat: Math.round(sat), served: live.day.served, lost: live.day.lost, rev: Math.round(live.day.revenue + live.day.tips) });
     if (S.history.length > 30) S.history.shift();
     S.day++;
     rollCandidates();
@@ -977,7 +1110,7 @@ window.CFGame = (() => {
   function boost() {
     if (!live || !live.open || live.boostCd > 0) return false;
     live.boost = 15;
-    live.boostCd = 60;
+    live.boostCd = 60 * (1 + M.boostCd);
     live.agents.forEach((a) => { if (a.kind === "staff") { a.fatigue += 12; say(a, LN.S.boost, {}, 0.7, 1.6); } });
     return true;
   }
@@ -994,13 +1127,19 @@ window.CFGame = (() => {
   const MINI_OF = { cru: "cut", saute: "cut", grille: "flip", roti: "flip", flambe: "flip", frit: "fry", mijote: "stir", vapeur: "stir" };
   function miniFor(tk) { return MINI_OF[tk.recipe.tech] || "stir"; }
   function canMini(tk) { return tk && tk.status === "cooking" && !tk.miniDone && live.tickets.includes(tk); }
-  function finishMini(tk, score) {
+  function finishMini(tk, score, auto) {
     if (!canMini(tk)) return null;
     score = clamp(score, 0, 1);
     tk.miniDone = true;
-    tk.bonus = Math.round(score * 18 - (score < 0.3 ? 5 : 0));
-    tk.progress = Math.min(0.98, tk.progress + 0.2 + score * 0.35);
-    live.day.minis++;
+    const dbl = M.miniDouble ? 2 : 1;
+    tk.bonus = Math.round((score * 18 - (score < 0.3 ? 5 : 0)) * (score >= 0.3 ? (1 + M.miniBonus) * dbl : 1));
+    tk.progress = Math.min(0.98, tk.progress + (0.2 + score * 0.35) * (dbl > 1 ? 1.5 : 1));
+    if (!auto) {
+      live.day.minis++;
+      if (score >= 0.85) live.day.perfect++;
+      const ck = live.agents.find((a) => a.task && a.task.ticket === tk);
+      gainXP(4 + Math.round(score * 8), ck ? ck.x * T + 8 : null, ck ? ck.y * T - 20 : null);
+    }
     const cook = live.agents.find((a) => a.task && a.task.ticket === tk);
     if (cook) {
       say(cook, score >= 0.8 ? LN.S.miniGreat : score >= 0.45 ? LN.S.miniOk : LN.S.miniBad, {}, 1);
@@ -1263,5 +1402,7 @@ window.CFGame = (() => {
     place, sell, furnitureAt, decoScore, stationsOf, missingStations, seatsTotal,
     startDay, update, render, boost, offerDrink, prioritize, hit, rollCandidates, makeStaff, drinkIcon,
     miniFor, canMini, finishMini, say, mentor, LN, makeLook,
+    xpNeed, rollCards, takeCard, skipPick, useReroll, gainXP,
+    get M() { return M; }, CC, lastH, closeH,
   };
 })();
