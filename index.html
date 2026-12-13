@@ -34,27 +34,35 @@
       </div>
     </header>
 
+    <nav class="rooms" id="rooms" aria-label="Pièces du restaurant">
+      <button data-room="salle" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18M5 10v9M19 10v9M8 10l1-5h6l1 5"/></svg><span>La salle</span><b class="badge" hidden></b><kbd>1</kbd></button>
+      <button data-room="cuisine" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15c-3 0-4-2-4-4 0-2 2-3 4-3 0-2 2-4 5-4s5 2 5 4c2 0 4 1 4 3s-1 4-4 4z"/><path d="M7 15v5h10v-5"/></svg><span>La cuisine</span><b class="badge" hidden></b><kbd>2</kbd></button>
+      <button data-room="bar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14l-7 8z"/><path d="M12 12v8M8 20h8"/></svg><span>Le bar</span><b class="badge" hidden></b><kbd>3</kbd></button>
+      <button data-room="bureau" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18v3H3zM5 14v6M19 14v6"/><path d="M8 11V7h5v4"/></svg><span>Le bureau</span><b class="badge" hidden></b><kbd>4</kbd></button>
+      <div class="rooms__event" id="event-chip" hidden></div>
+    </nav>
+
     <main class="stage">
       <div class="view" id="view">
-        <canvas id="world" width="480" height="288" aria-label="Le restaurant"></canvas>
+        <canvas id="world" aria-label="Le restaurant"></canvas>
+        <div class="talk" id="talk" aria-hidden="true"></div>
+        <div class="roomplate" id="roomplate"></div>
+        <div class="office" id="office" hidden></div>
+        <div class="banner" id="banner" hidden></div>
         <div class="pop" id="pop" hidden></div>
         <div class="buildbar" id="buildbar" hidden></div>
+        <div class="mentor" id="mentor" hidden>
+          <canvas class="mentor__face" width="16" height="24"></canvas>
+          <div class="mentor__body"><b class="mentor__name">Chef Mireille</b><p class="mentor__text"></p><div class="mentor__actions"></div></div>
+        </div>
       </div>
-      <section class="rail" aria-label="Commandes en cours">
-        <div class="rail__head"><b>Commandes</b><span id="rail-count"></span><small>Clique sur un ticket pour le passer en priorité.</small></div>
+      <section class="rail" id="railbox" aria-label="Commandes en cours">
+        <div class="rail__head"><b>Commandes</b><span id="rail-count"></span><small id="rail-tip">Clique sur un ticket pour le passer en priorité, ou sur « Aider » pour donner un coup de main.</small></div>
         <div class="rail__list" id="rail"></div>
       </section>
     </main>
 
     <aside class="side">
-      <nav class="tabs" role="tablist" aria-label="Gestion">
-        <button role="tab" data-tab="service" aria-selected="true">Service</button>
-        <button role="tab" data-tab="carte">Carte</button>
-        <button role="tab" data-tab="labo">Labo</button>
-        <button role="tab" data-tab="equipe">Équipe</button>
-        <button role="tab" data-tab="amenager">Aménager</button>
-        <button role="tab" data-tab="encyclo">Encyclopédie</button>
-      </nav>
       <div class="panel" id="panel"></div>
     </aside>
   </div>
@@ -66,7 +74,7 @@
       <svg class="start__crest" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#b8893a" stroke-width="1.6" stroke-linecap="round"><path d="M14 50c-6-8-8-20-2-30M50 50c6-8 8-20 2-30"/><path d="M13 44c-3 0-5-2-5-4 2 0 4 1 5 4zM11 36c-3-1-4-3-4-5 2 0 4 2 4 5zM11 28c-2-1-3-4-2-6 2 1 3 3 2 6zM51 44c3 0 5-2 5-4-2 0-4 1-5 4zM53 36c3-1 4-3 4-5-2 0-4 2-4 5zM53 28c2-1 3-4 2-6-2 1-3 3-2 6z" fill="#d9b45c"/></g><g transform="translate(12 10)"><svg width="40" height="40" viewBox="0 0 40 40"><defs><linearGradient id="tq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d2c3"/></linearGradient></defs><path d="M10 24c-5 0-7-4-6-7 1-4 5-5 8-4 1-4 4-7 8-7s7 3 8 7c3-1 7 0 8 4 1 3-1 7-6 7z" fill="url(#tq)" stroke="#8c6a22" stroke-width="1.4"/><rect x="10" y="24" width="20" height="9" rx="2" fill="url(#tq)" stroke="#8c6a22" stroke-width="1.4"/><path d="M13 26v5M20 26v5M27 26v5" stroke="#c9b48a" stroke-width="1.2"/></svg></g></svg>
       <h1>Cook<b>Factory</b></h1>
       <span class="divider"></span>
-      <p>Ouvre ton restaurant de cuisine du monde. Invente tes recettes, découvre les douze plats légendaires, monte ton équipe et tiens le service jusqu'à 23 h.</p>
+      <p>Ouvre ton restaurant de cuisine du monde. Invente tes recettes, découvre 60 classiques et 12 plats légendaires, fidélise tes habitués, donne un coup de main en cuisine et tiens le service jusqu'à 23 h.</p>
       <div class="start__btns">
         <button class="btn btn--big btn--primary" id="btn-new">Nouvelle partie</button>
         <button class="btn btn--big" id="btn-continue" hidden>Continuer</button>
@@ -88,10 +96,12 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script src="js/data.js"></script>
+  <script src="js/lines.js"></script>
   <script src="js/dish.js"></script>
   <script src="js/showcase.js"></script>
   <script src="js/world.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/minigames.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>

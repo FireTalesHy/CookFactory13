@@ -137,6 +137,22 @@ window.CFGame = (() => {
   const listeners = new Set();
   const emit = (type, data) => listeners.forEach((fn) => fn(type, data));
 
+  /* ----- la parole : bulles de dialogue ----- */
+  const LN = window.CF_LINES;
+  const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => (v && v[k] != null ? v[k] : ""));
+  function say(a, list, v, prob = 1, dur) {
+    if (!a || !live || !list || !list.length || Math.random() > prob) return;
+    if (prob < 1 && a.sayCd > 0) return;
+    const text = fill(pick(list), { chef: S.chefName || "Chef", ...v });
+    a.say = { text, t: dur || clamp(1.8 + text.length * 0.055, 2.2, 4.5) };
+    a.sayCd = 3;
+    emit("say", { a, text });
+  }
+  const cl = (key, type) => [...((LN.C[key] && LN.C[key][type]) || []), ...((LN.C[key] && LN.C[key]._) || [])];
+  const flag = (k) => { S.flags = S.flags || {}; if (S.flags[k]) return false; S.flags[k] = true; return true; };
+  const mentor = (key, once) => { if (once && !flag("m_" + key)) return; emit("mentor", { key, text: pick(LN.MENTOR[key]) }); };
+  const recipeName = (rid) => (S.recipes.find((r) => r.id === rid) || {}).name || "";
+
   function starsOf(rep) { return clamp(1 + rep / 25, 1, 5); }
   function unlockedLevel() { return Math.floor(starsOf(S.rep) + 0.001) - 1; } // 0 à 4
 
@@ -182,6 +198,11 @@ window.CFGame = (() => {
       stats: { served: 0, revenue: 0, groups: 0 },
       history: [],
       tutorial: true,
+      tuto: 0,
+      regulars: [],
+      secrets: [],
+      flags: {},
+      chefName: "Chef",
     };
     starter.forEach((r) => addRecipe(r, null, true));
     S.menu = S.recipes.map((r) => r.id);
@@ -217,6 +238,10 @@ window.CFGame = (() => {
       if (!raw) return false;
       S = JSON.parse(raw);
       S.classics = S.classics || [];
+      S.regulars = S.regulars || [];
+      S.secrets = S.secrets || [];
+      S.flags = S.flags || {};
+      if (S.tuto == null) S.tuto = 99;   // anciennes parties : pas de tutoriel
       uid = 1 + Math.max(0, ...[...S.recipes, ...S.staff, ...S.furniture, ...(S.candidates || [])].map((o) => parseInt(String(o.id).slice(1)) || 0));
       rebuild();
       return true;
@@ -271,7 +296,19 @@ window.CFGame = (() => {
       spawnAcc: 0, boost: 0, boostCd: 0,
       log: [], day: { revenue: 0, costs: 0, served: 0, lost: 0, groups: 0, sat: [], reviews: [], tips: 0 },
       floats: [], effects: [],
+      event: null, evDone: false, evHour: 0, chatAcc: 0, passFullT: 0,
     };
+    live.day.minis = 0; live.day.regulars = 0; live.day.newRegulars = 0;
+    // événement du jour (à partir du jour 2)
+    const stars = starsOf(S.rep);
+    if (S.day >= 2 && Math.random() < 0.6) {
+      const pool = ["happyhour", "pluie", "marche"];
+      if (S.staff.length >= 4 && seatsTotal() >= 12) pool.push("touristes");
+      if (stars >= 2 && S.day >= 3) pool.push("vip", "vip");
+      if (stars >= 2.5) pool.push("critique");
+      live.event = pick(pool);
+      live.evHour = live.event === "vip" ? rand(19, 21) : live.event === "critique" ? 20 : 13;
+    }
     S.furniture.forEach((f) => { if (["table2", "table4", "tabouret"].includes(f.type)) live.tables.set(f.id, { group: null, dirty: false }); });
     // le personnel prend son poste
     S.staff.forEach((s, i) => {
@@ -279,6 +316,7 @@ window.CFGame = (() => {
       live.agents.push({ id: s.id, kind: "staff", staff: s, x: spot[0], y: spot[1], path: [], dir: "down", look: s.look, phase: Math.random() * 4, fatigue: 0, task: null, timer: 0 });
     });
     emit("day");
+    if (live.event) emit("event", { id: live.event, ...LN.EVENTS[live.event] });
   }
 
   const agentOf = (sid) => live.agents.find((a) => a.id === sid);
@@ -313,24 +351,54 @@ window.CFGame = (() => {
 
   /* ----- arrivée des clients ----- */
   function seatsTotal() { return S.furniture.reduce((s, f) => s + (FUR[f.type].seats || 0), 0); }
-  function spawnGroup() {
+  const VIP = { id: "vip", name: "Célébrité", budget: 50, patience: 0.95, weight: 0, picky: 1.6 };
+  const TYPE = (tid) => D.CUSTOMERS.find((c) => c.id === tid) || D.CUSTOMERS[0];
+  function pickRegular() {
+    const present = new Set(live.groups.map((g) => g.regular).filter(Boolean));
+    const cands = (S.regulars || []).filter((r) => r.lastDay !== S.day && !present.has(r));
+    if (!cands.length) return null;
+    const w = cands.map((r) => (r.trait === "fidele" ? 2 : 1) * (0.5 + r.affection / 100));
+    let x = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < cands.length; i++) { x -= w[i]; if (x <= 0) return cands[i]; }
+    return cands[0];
+  }
+  function spawnGroup(opt = {}) {
     const stars = starsOf(S.rep);
-    const pool = D.CUSTOMERS.filter((c) => !c.minStars || stars >= c.minStars);
-    let total = pool.reduce((s, c) => s + c.weight, 0), r = Math.random() * total, type = pool[0];
-    for (const c of pool) { r -= c.weight; if (r <= 0) { type = c; break; } }
+    let type = opt.type, reg = null;
+    if (!type && (S.regulars || []).length && Math.random() < 0.16 + S.regulars.length * 0.025) {
+      reg = pickRegular();
+      if (reg) type = TYPE(reg.type);
+    }
+    if (!type) {
+      const pool = D.CUSTOMERS.filter((c) => (!c.minStars || stars >= c.minStars) && c.id !== "critique");
+      if (stars >= 3 && Math.random() < 0.035) pool.push(TYPE("critique"));
+      let total = pool.reduce((s, c) => s + c.weight, 0), r = Math.random() * total;
+      type = pool[0];
+      for (const c of pool) { r -= c.weight; if (r <= 0) { type = c; break; } }
+      if (pool.length && pool[pool.length - 1].id === "critique" && type.id === "critique") type = TYPE("critique");
+    }
     const hasBar = S.staff.some((s) => s.role === "bar");
-    const toBar = hasBar && !type.group && !type.solo && Math.random() < 0.22;
-    const size = toBar ? 1 : type.solo ? 1 : type.group ? Math.round(rand(type.group[0], type.group[1])) : Math.random() < 0.55 ? 2 : 1;
-    const favs = [pick(Object.keys(D.CUISINES)), pick(Object.keys(D.CUISINES))];
-    const g = { id: id("g"), type, size, favs, bar: toBar, members: [], state: "arriving", patience: 100, table: null, orders: [], timer: 0, offered: false };
+    const toBar = !opt.size && !reg && hasBar && !type.group && !type.solo && type.id !== "vip" && Math.random() < (live.event === "happyhour" && live.hour >= 18 && live.hour < 20 ? 0.4 : 0.22);
+    let size = opt.size || (toBar ? 1 : type.solo ? 1 : type.group ? Math.round(rand(type.group[0], type.group[1])) : Math.random() < 0.55 ? 2 : 1);
+    if (reg) size = reg.fan ? Math.round(rand(2, 4)) : Math.random() < 0.6 ? 1 : 2;
+    const favs = reg ? [reg.cuisine, reg.cuisine] : [pick(Object.keys(D.CUISINES)), pick(Object.keys(D.CUISINES))];
+    const g = { id: id("g"), type, size, favs, bar: toBar, members: [], state: "arriving", patience: 100, table: null, orders: [], timer: 0, offered: false, regular: reg, vip: type.id === "vip" };
     for (let i = 0; i < size; i++) {
-      const a = { id: id("c"), kind: "customer", group: g, x: Wd.DOOR[i % 2], y: Wd.ROWS - 1, path: [], dir: "up", look: makeLook("customer"), phase: Math.random() * 4 };
+      const look = i === 0 && reg ? reg.look : makeLook("customer");
+      if (i === 0 && g.vip) { look.shades = true; look.shirt = "#f2c94c"; }
+      const a = { id: id("c"), kind: "customer", group: g, x: Wd.DOOR[i % 2], y: Wd.ROWS - 1, path: [], dir: "up", look, phase: Math.random() * 4, star: i === 0 && (g.vip || !!reg), critic: type.id === "critique" };
       g.members.push(a);
       live.agents.push(a);
       moveTo(a, Wd.HOST.x - 1 + (i % 3), Wd.HOST.y - (i >= 3 ? 1 : 0));
     }
     live.groups.push(g);
     live.day.groups++;
+    const lead = g.members[0];
+    if (reg) { live.day.regulars++; say(lead, LN.REG.arrive, { nom: reg.name }, 1); emit("regularIn", reg); }
+    else say(lead, cl("arrive", type.id), {}, type.id === "critique" || g.vip ? 1 : 0.45);
+    if (type.id === "critique") { mentor("critic"); emit("banner", { kind: "critic", text: "Le critique gastronomique est arrivé !" }); }
+    if (g.vip) { mentor("vip"); emit("banner", { kind: "vip", text: "Une célébrité entre dans la salle !" }); }
+    return g;
   }
 
   function freeTableFor(g) {
@@ -368,7 +436,16 @@ window.CFGame = (() => {
   /* ----- les clients ----- */
   function updateGroup(g, dt) {
     const decay = { waitingTable: 1.1, waitingOrder: 1.5, waitingFood: 0.62, waitingDrink: 1.1 }[g.state] || 0;
-    g.patience -= decay * dt * (1.3 - g.type.patience * 0.3) * (g.offered ? 0.6 : 1);
+    const trait = g.regular ? g.regular.trait : null;
+    const regBonus = g.regular ? 1 - g.regular.affection / 250 : 1;
+    const ease = clamp(0.55 + (S.day - 1) * 0.12, 0.55, 1);   // les premiers jours, les clients sont indulgents
+    g.patience -= decay * ease * dt * (1.3 - g.type.patience * 0.3) * (g.offered ? 0.6 : 1) * (trait === "presse" ? 1.3 : 1) * (live.event === "pluie" ? 0.7 : 1) * regBonus;
+    const lead = g.members[0];
+    if (decay && g.patience < 55 && !g["said_" + g.state]) {
+      g["said_" + g.state] = true;
+      const k = { waitingTable: "waitTable", waitingOrder: "waitOrder", waitingFood: "waitFood", waitingDrink: "waitFood" }[g.state];
+      say(lead, LN.C[k], {}, 0.75);
+    }
     if (g.patience <= 0 && decay) { leave(g, true); return; }
 
     switch (g.state) {
@@ -396,7 +473,7 @@ window.CFGame = (() => {
             g.orders = [{ id: id("o"), member: 0, drink: d, drinkDone: false }];
             live.drinks.push({ id: id("d"), group: g, order: g.orders[0], drink: d, status: "queued", bar: true, t: live.clock });
             g.state = "waitingDrink";
-          } else { g.state = "reading"; g.timer = rand(2.5, 4.5); }
+          } else { g.state = "reading"; g.timer = rand(2.5, 4.5); say(g.members[g.members.length - 1], LN.C.reading, {}, 0.35); }
         }
         break;
       case "reading":
@@ -405,6 +482,16 @@ window.CFGame = (() => {
         break;
       case "eating":
         g.timer -= dt;
+        if (!g.tasted && g.timer < (g.eatT || 10) * 0.6) {
+          g.tasted = true;
+          const qs = g.orders.filter((o) => o.recipe).map((o) => o.quality ?? 50);
+          const q = qs.length ? qs.reduce((a, b) => a + b, 0) / qs.length : 50;
+          const k = q >= 85 ? "tasteGreat" : q >= 66 ? "tasteGood" : q >= 46 ? "tasteMeh" : "tasteBad";
+          const m = pick(g.members);
+          if (g.regular && q < 46) say(g.members[0], LN.REG.sad, {}, 1);
+          else say(m, LN.C[k], {}, k === "tasteGreat" || k === "tasteBad" ? 0.9 : 0.55);
+          if (q >= 85) g.members.forEach((mm) => { mm.bubble = "heart"; mm.bubbleT = 1.4; });
+        }
         if (g.timer <= 0) pay(g);
         break;
       case "drinking":
@@ -420,17 +507,26 @@ window.CFGame = (() => {
     }
   }
 
-  function takeOrder(g) {
+  function takeOrder(g, waiter) {
     const hasBar = S.staff.some((s) => s.role === "bar");
+    const hh = live.event === "happyhour" && live.hour >= 18 && live.hour < 20;
     g.orders = g.members.map((m, i) => {
-      const r = chooseOrder(g);
-      const o = { id: id("o"), member: i, recipe: r ? r.id : null, served: !r, drink: hasBar && Math.random() < 0.55 ? chooseDrink() : null };
+      let r = chooseOrder(g);
+      if (i === 0 && g.regular && Math.random() < 0.8) { const fav = S.menu.includes(g.regular.fav) && S.recipes.find((x) => x.id === g.regular.fav); if (fav) r = fav; }
+      const o = { id: id("o"), member: i, recipe: r ? r.id : null, served: !r, drink: hasBar && Math.random() < (hh ? 0.9 : 0.55) ? chooseDrink() : null };
       o.drinkDone = !o.drink;
       if (r) live.tickets.push({ id: id("t"), group: g, order: o, recipe: r, status: "queued", t: live.clock, prio: 0, progress: 0 });
       if (o.drink) live.drinks.push({ id: id("d"), group: g, order: o, drink: o.drink, status: "queued", t: live.clock });
       return o;
     });
     g.state = "waitingFood";
+    const o0 = g.orders.find((o) => o.recipe);
+    if (o0) {
+      const sp = g.members[o0.member] || g.members[0];
+      if (g.regular && o0.member === 0) say(sp, LN.REG.order, { plat: recipeName(o0.recipe) }, 1);
+      else say(sp, LN.C.order, { plat: recipeName(o0.recipe) }, 0.8);
+    }
+    if (waiter) setTimeout(() => say(waiter, LN.S.waiterOrder, {}, 0.5), 700);
     emit("tickets");
     if (g.orders.every((o) => o.served)) { leave(g, true); }
   }
@@ -439,7 +535,8 @@ window.CFGame = (() => {
     if (g.state !== "waitingFood") return;
     if (g.orders.every((o) => o.served && o.drinkDone)) {
       g.state = "eating";
-      g.timer = rand(9, 14);
+      g.timer = g.eatT = rand(9, 14);
+      say(pick(g.members), LN.C.served, {}, 0.5);
     }
   }
 
@@ -465,8 +562,12 @@ window.CFGame = (() => {
       satSum += clamp(sat, 0, 100);
       n++;
     });
-    const sat = n ? satSum / n : 50;
-    const tip = Math.round(total * Math.max(0, (sat - 62) / 140));
+    let sat = n ? satSum / n : 50;
+    const reg = g.regular, trait = reg ? reg.trait : null;
+    if (reg) sat = clamp(sat + reg.affection / 20 - (trait === "difficile" ? 6 : 0), 0, 100);
+    if (g.vip) total = Math.round(total * 2);
+    let tip = Math.round(total * Math.max(0, (sat - 62) / 140));
+    if (reg) tip = Math.round(tip * (1 + reg.affection / 120) * (trait === "genereux" ? 2 : 1));
     S.money += total + tip;
     live.day.revenue += total;
     live.day.tips += tip;
@@ -474,8 +575,25 @@ window.CFGame = (() => {
     live.day.served += g.size;
     S.stats.served += g.size;
     S.stats.revenue += total;
-    const weight = g.type.id === "critique" ? 4 : 1;
-    S.rep = clamp(S.rep + ((sat - 52) / 28) * weight, 0, 100);
+    const weight = g.type.id === "critique" ? 4 : g.vip ? 3 : 1;
+    S.rep = clamp(S.rep + ((sat - 52) / 28) * weight + (trait === "bavard" && sat > 60 ? 0.4 : 0), 0, 100);
+    const lead = g.members[0];
+    if (reg) {
+      reg.visits++; reg.lastDay = S.day; reg.lastSat = Math.round(sat);
+      reg.affection = clamp(reg.affection + (sat - 58) / 2.5, 0, 100);
+      say(lead, sat >= 55 ? LN.REG.pay : LN.REG.sad, {}, 1);
+      if (reg.visits === 3) { S.rep = clamp(S.rep + 2, 0, 100); emit("regularGift", { reg, text: `${reg.name} a parlé de toi à ses amis : +2 de réputation.` }); }
+      if (reg.visits === 5) {
+        const c = D.CLASSICS.find((k) => !(S.classics || []).includes(k.id) && !S.secrets.includes(k.id) && S.recipes.every((r) => r.classic !== k.id));
+        if (c) { S.secrets.push(c.id); emit("regularGift", { reg, secret: c, text: `${reg.name} te confie sa recette de « ${c.name} ». Elle est notée dans le carnet !` }); }
+      }
+      if (reg.visits === 8 && !reg.fan) { reg.fan = true; emit("regularGift", { reg, text: `${reg.name} est devenu·e fan : désormais, il ou elle vient avec des amis !` }); }
+      if (reg.affection <= 0) { S.regulars = S.regulars.filter((x) => x !== reg); emit("regularLost", reg); }
+    } else {
+      const k = sat >= 82 ? "payGreat" : sat >= 64 ? "payGood" : sat >= 45 ? "payMeh" : "payBad";
+      say(lead, LN.C[k], {}, 0.6);
+      if (!g.vip && g.type.id !== "critique" && !g.bar && sat >= 70 && S.regulars.length < 12 && Math.random() < 0.3) makeRegular(g, sat);
+    }
     const mood = sat >= 82 ? "heart" : sat >= 64 ? "happy" : sat >= 45 ? "meh" : "angry";
     g.members.forEach((m) => { m.bubble = mood; m.bubbleT = 2.5; });
     live.floats.push({ x: g.members[0].x * T + 8, y: g.members[0].y * T - 10, text: `+${total + tip} €`, t: 1.6, col: "#ffe066" });
@@ -483,6 +601,22 @@ window.CFGame = (() => {
     else if (Math.random() < 0.5) live.day.reviews.push({ sat, text: reviewText(sat, g) });
     emit("money");
     leave(g, false);
+  }
+
+  function makeRegular(g, sat) {
+    const used = new Set(S.regulars.map((r) => r.name));
+    const name = pick(D.FIRST.filter((n) => !used.has(n))) || pick(D.FIRST);
+    const o = g.orders.find((x) => x.recipe);
+    const r = o && S.recipes.find((x) => x.id === o.recipe);
+    const reg = {
+      id: id("h"), name, trait: pick(LN.TRAITS).id, look: { ...g.members[0].look }, type: g.type.id,
+      fav: r ? r.id : null, cuisine: r ? r.cuisine : g.favs[0], visits: 1, affection: clamp(35 + (sat - 70), 20, 60), since: S.day, lastDay: S.day, lastSat: Math.round(sat),
+    };
+    S.regulars.push(reg);
+    live.day.newRegulars++;
+    say(g.members[0], LN.C.becomeRegular, {}, 1);
+    emit("regularNew", reg);
+    mentor("regular", true);
   }
 
   function leave(g, angry) {
@@ -493,6 +627,9 @@ window.CFGame = (() => {
       const seatedOnce = !["arriving", "waitingTable"].includes(g.state);
       S.rep = clamp(S.rep - (g.type.id === "critique" ? 6 : seatedOnce ? 1 : 0.25), 0, 100);
       g.members.forEach((m) => { m.bubble = "angry"; m.bubbleT = 2.5; });
+      say(g.members[0], LN.C.angry, {}, 1);
+      if (g.regular) g.regular.affection = clamp(g.regular.affection - 15, 0, 100);
+      if (S.day >= 1) mentor("firstAngry", true);
       live.day.reviews.push({ sat: 10, text: pick(["Trop d'attente, on est partis.", "Personne ne s'est occupé de nous.", "Une heure pour rien…"]) });
       live.tickets = live.tickets.filter((tk) => tk.group !== g || tk.status === "ready");
       live.drinks = live.drinks.filter((d) => d.group !== g || d.status === "ready");
@@ -533,6 +670,7 @@ window.CFGame = (() => {
           tk.status = "cooking";
           tk.cook = s.id;
           a.task = { kind: "cook", ticket: tk, station: free.id, phase: "go" };
+          say(a, LN.S.cookStart, { plat: tk.recipe.name }, 0.3);
           const [sx, sy] = Wd.stationSpot(free);
           moveTo(a, sx, sy);
           emit("tickets");
@@ -553,11 +691,17 @@ window.CFGame = (() => {
       if (tk.progress >= 1) {
         a.working = false;
         const slot = freePassSlot();
-        if (slot < 0) { tk.progress = 1; return; } // la passe est pleine
+        if (slot < 0) {                       // la passe est pleine
+          tk.progress = 1;
+          live.passFullT += dt;
+          if (live.passFullT > 6) { live.passFullT = 0; say(a, LN.S.passFull, {}, 0.5); mentor("passFull", true); }
+          return;
+        }
         live.passSlots[slot] = tk;
         tk.slot = slot;
         tk.status = "plating";
-        tk.quality = clamp(tk.recipe.quality + (s.skill - 3) * 4 + (s.specialty === tk.recipe.cuisine ? 6 : 0) - Math.max(0, a.fatigue - 70) * 0.2, 1, 100);
+        tk.quality = clamp(tk.recipe.quality + (s.skill - 3) * 4 + (s.specialty === tk.recipe.cuisine ? 6 : 0) - Math.max(0, a.fatigue - 70) * 0.2 + (tk.bonus || 0), 1, 100);
+        say(a, LN.S.cookDone, { plat: tk.recipe.name }, 0.25);
         a.task.phase = "pass";
         moveTo(a, 9, Wd.PASS_SLOTS[slot]);
         a.carry = { icon: Dish.icon(tk.recipe, 14) };
@@ -568,8 +712,9 @@ window.CFGame = (() => {
         tk.status = "ready";
         tk.readyAt = live.clock;
         s.xp += 1;
-        live.day.costs += tk.recipe.cost;
-        S.money -= tk.recipe.cost;
+        const cost = tk.recipe.cost * (live.event === "marche" ? 0.7 : 1);
+        live.day.costs += cost;
+        S.money -= cost;
         a.task = null;
         emit("tickets");
       }
@@ -592,7 +737,7 @@ window.CFGame = (() => {
     const d = a.task.d;
     if (!live.drinks.includes(d)) { a.task = null; return; }
     if (a.task.phase === "go") {
-      if (stepAgent(a, dt)) { a.task.phase = "make"; a.dir = "down"; a.task.t = 0; }
+      if (stepAgent(a, dt)) { a.task.phase = "make"; a.dir = "down"; a.task.t = 0; say(a, LN.S.barMake, { boisson: DRK[d.drink].name }, 0.3); }
     } else if (a.task.phase === "make") {
       a.working = true;
       a.task.t += (dt * staffFactor(a)) / (3.4 - s.speed * 0.3);
@@ -674,7 +819,7 @@ window.CFGame = (() => {
     if (tsk.kind === "order") {
       if (!live.groups.includes(tsk.group) || tsk.group.state !== "waitingOrder") { a.task = null; return; }
       if (tsk.phase === "go") { if (stepAgent(a, dt)) { tsk.phase = "write"; tsk.t = 1.8 / staffFactor(a); a.carry = "tray"; } }
-      else { a.working = true; tsk.t -= dt; if (tsk.t <= 0) { a.carry = null; a.task = null; takeOrder(tsk.group); a.staff.xp++; } }
+      else { a.working = true; tsk.t -= dt; if (tsk.t <= 0) { a.carry = null; a.task = null; takeOrder(tsk.group, a); a.staff.xp++; } }
     } else if (tsk.kind === "deliver") {
       const tk = tsk.ticket;
       if (!live.tickets.includes(tk)) { a.task = null; a.carry = null; return; }
@@ -694,6 +839,7 @@ window.CFGame = (() => {
           tk.order.served = true;
           tk.order.quality = tk.quality;
           tk.order.icon = Dish.icon(tk.recipe, 12);
+          say(a, LN.S.waiterServe, { plat: tk.recipe.name }, 0.22);
           live.tickets = live.tickets.filter((x) => x !== tk);
           a.task = null;
           a.staff.xp++;
@@ -725,7 +871,7 @@ window.CFGame = (() => {
     } else if (tsk.kind === "clean") {
       const tb = live.tables.get(tsk.table.id);
       if (!tb || !tb.dirty) { a.task = null; return; }
-      if (tsk.phase === "go") { if (stepAgent(a, dt)) { tsk.phase = "wipe"; tsk.t = 2 / staffFactor(a); } }
+      if (tsk.phase === "go") { if (stepAgent(a, dt)) { tsk.phase = "wipe"; tsk.t = 2 / staffFactor(a); say(a, LN.S.waiterClean, {}, 0.12); } }
       else { a.working = true; tsk.t -= dt; if (tsk.t <= 0) { tb.dirty = false; a.task = null; a.working = false; } }
     }
   }
@@ -750,8 +896,9 @@ window.CFGame = (() => {
       const stars = starsOf(S.rep);
       const rush = 1 + 0.6 * Math.exp(-Math.pow((live.hour - 12.8) / 1.2, 2)) + 0.8 * Math.exp(-Math.pow((live.hour - 20) / 1.3, 2));
       const cooks = S.staff.filter((s) => s.role === "cook").length, waiters = S.staff.filter((s) => s.role === "waiter").length;
-      const capacity = Math.min(1.6, 0.35 + Math.min(cooks, waiters * 1.5) * 0.4);
-      const perHour = (1.2 + stars * 0.9 + Math.min(8, decoScore() * 0.06)) * rush * Math.min(1.4, 0.4 + seatsTotal() / 16) * capacity;
+      const capacity = Math.min(1.6, 0.18 + Math.min(cooks, waiters * 1.5) * 0.4);
+      const evMul = live.event === "pluie" ? 0.7 : live.event === "happyhour" && live.hour >= 18 && live.hour < 20 ? 1.35 : 1;
+      const perHour = (1.2 + stars * 0.9 + Math.min(8, decoScore() * 0.06)) * rush * Math.min(1.4, 0.4 + seatsTotal() / 16) * capacity * evMul;
       live.spawnAcc += (perHour / SEC_PER_HOUR) * dt;
       const waiting = live.groups.filter((g) => g.state === "waitingTable" || g.state === "arriving").length;
       while (live.spawnAcc >= 1) {
@@ -767,9 +914,30 @@ window.CFGame = (() => {
       if (r === "cook") updateCook(a, dt);
       else if (r === "waiter") updateWaiter(a, dt);
       else if (r === "bar") updateBar(a, dt);
-      if (a.fatigue > 85 && !a.bubbleT) { a.bubble = "zzz"; a.bubbleT = 2; }
+      if (a.fatigue > 85 && !a.bubbleT) { a.bubble = "zzz"; a.bubbleT = 2; say(a, LN.S.tired, {}, 0.25); }
       if (a.bubbleT) a.bubbleT -= dt;
     });
+    live.agents.forEach((a) => { if (a.sayCd > 0) a.sayCd -= dt; if (a.say) { a.say.t -= dt; if (a.say.t <= 0) a.say = null; } });
+    // petites conversations dans la salle
+    live.chatAcc += dt;
+    if (live.chatAcc > 4.5) {
+      live.chatAcc = 0;
+      const calm = live.groups.filter((g) => ["eating", "reading", "drinking"].includes(g.state));
+      if (calm.length) {
+        const g = pick(calm);
+        say(pick(g.members), LN.C.chat, {}, g.regular && g.regular.trait === "bavard" ? 0.9 : 0.5);
+      } else if (!live.tickets.length) {
+        const st = live.agents.filter((a) => a.kind === "staff" && !a.task);
+        if (st.length) say(pick(st), LN.S.idle, {}, 0.3);
+      }
+    }
+    // événements du jour
+    if (live.event && !live.evDone && live.hour >= live.evHour) {
+      live.evDone = true;
+      if (live.event === "touristes") { spawnGroup({ type: TYPE("touriste"), size: 4 }); setTimeout(() => live && live.open && spawnGroup({ type: TYPE("touriste"), size: 3 }), 2500); emit("banner", { kind: "event", text: "Le car de touristes est arrivé !" }); }
+      if (live.event === "vip") spawnGroup({ type: VIP, size: 2 });
+      if (live.event === "critique") spawnGroup({ type: TYPE("critique"), size: 1 });
+    }
     live.floats.forEach((f) => { f.t -= dt; f.y -= dt * 10; });
     live.floats = live.floats.filter((f) => f.t > 0);
     live.effects.forEach((e) => { e.t -= dt; });
@@ -810,7 +978,7 @@ window.CFGame = (() => {
     if (!live || !live.open || live.boostCd > 0) return false;
     live.boost = 15;
     live.boostCd = 60;
-    live.agents.forEach((a) => { if (a.kind === "staff") a.fatigue += 12; });
+    live.agents.forEach((a) => { if (a.kind === "staff") { a.fatigue += 12; say(a, LN.S.boost, {}, 0.7, 1.6); } });
     return true;
   }
   function offerDrink(g) {
@@ -821,6 +989,26 @@ window.CFGame = (() => {
     g.members.forEach((m) => { m.bubble = "heart"; m.bubbleT = 1.5; });
     emit("money");
     return true;
+  }
+  /* ----- mini-jeux : le joueur donne un coup de main en cuisine ----- */
+  const MINI_OF = { cru: "cut", saute: "cut", grille: "flip", roti: "flip", flambe: "flip", frit: "fry", mijote: "stir", vapeur: "stir" };
+  function miniFor(tk) { return MINI_OF[tk.recipe.tech] || "stir"; }
+  function canMini(tk) { return tk && tk.status === "cooking" && !tk.miniDone && live.tickets.includes(tk); }
+  function finishMini(tk, score) {
+    if (!canMini(tk)) return null;
+    score = clamp(score, 0, 1);
+    tk.miniDone = true;
+    tk.bonus = Math.round(score * 18 - (score < 0.3 ? 5 : 0));
+    tk.progress = Math.min(0.98, tk.progress + 0.2 + score * 0.35);
+    live.day.minis++;
+    const cook = live.agents.find((a) => a.task && a.task.ticket === tk);
+    if (cook) {
+      say(cook, score >= 0.8 ? LN.S.miniGreat : score >= 0.45 ? LN.S.miniOk : LN.S.miniBad, {}, 1);
+      cook.fatigue = Math.max(0, cook.fatigue - 6);
+      live.effects.push({ kind: "sparkle", x: cook.x * T + 8, y: cook.y * T - 6, t: 0.8 });
+    }
+    emit("tickets");
+    return tk.bonus;
   }
   function prioritize(tk) { tk.prio = (tk.prio || 0) + 1; emit("tickets"); }
 
@@ -920,7 +1108,7 @@ window.CFGame = (() => {
       }
     });
     if (live) {
-      live.agents.forEach((a) => items.push({ y: a.y + (a.seated ? 0.45 : 0.5), base: Math.round(a.y * T) + 14, person: true, draw: (c) => Wd.drawPerson(c, a, t) }));
+      live.agents.forEach((a) => items.push({ y: a.y + (a.seated ? 0.45 : 0.5), base: Math.round(a.y * T) + 14, person: true, draw: (c) => { Wd.drawPerson(c, a, t); Wd.drawMarks(c, a, t); } }));
       live.passSlots.forEach((tk, i) => { if (tk && tk.status !== "carried") items.push({ y: Wd.PASS_SLOTS[i] + 0.1, noShadow: true, draw: (c) => { Wd.R(c, "#f8f6f1", 10 * T + 2, Wd.PASS_SLOTS[i] * T + 3, 12, 4); c.drawImage(Dish.icon(tk.recipe, 14), 10 * T + 1, Wd.PASS_SLOTS[i] * T - 6, 14, 14); } }); });
       if (live.barSlot) items.push({ y: 4.1, noShadow: true, draw: (c) => c.drawImage(drinkIcon(live.barSlot.drink), Wd.BAR_X1 * T + 3, 4 * T - 4, 10, 10) });
       live.groups.forEach((g) => { if (g.bar && g.state === "drinking" && g.drinkIcon) items.push({ y: 4.2, noShadow: true, draw: (c) => c.drawImage(g.drinkIcon, g.table.x * T + 3, 4 * T - 4, 10, 10) }); });
@@ -981,6 +1169,7 @@ window.CFGame = (() => {
       live.agents.forEach((a) => {
         if (a.bubbleT > 0 && a.bubble) Wd.bubble(x, Math.round(a.x * T), Math.round(a.y * T), a.bubble, t);
         if (a.task && a.task.phase === "cook") Wd.bar(x, Math.round(a.x * T) + 1, Math.round(a.y * T) - 16, 14, a.task.ticket.progress, "#ffb43a");
+        if (a.task && a.task.phase === "cook" && canMini(a.task.ticket) && !(a.bubbleT > 0)) Wd.bubble(x, Math.round(a.x * T), Math.round(a.y * T) - 4, "help", t);
       });
       live.effects.forEach((e) => {
         if (e.kind === "sparkle") for (let i = 0; i < 6; i++) {
@@ -1073,5 +1262,6 @@ window.CFGame = (() => {
     newGame, load, save, hasSave, evaluate, autoName, matchLegend, legendCloseness, matchClassic, classicCloseness, addRecipe, unlockedLevel, starsOf,
     place, sell, furnitureAt, decoScore, stationsOf, missingStations, seatsTotal,
     startDay, update, render, boost, offerDrink, prioritize, hit, rollCandidates, makeStaff, drinkIcon,
+    miniFor, canMini, finishMini, say, mentor, LN, makeLook,
   };
 })();

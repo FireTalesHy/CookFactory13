@@ -555,6 +555,160 @@ window.CFWorld = (() => {
     }
   }
 
+  /* ---------- le bureau du chef (320 × 180) ---------- */
+  const OFFICE_W = 320, OFFICE_H = 180;
+  const OFFICE_SPOTS = {
+    recrutement: { x: 102, y: 18, w: 64, h: 48, label: "Recrutement" },
+    comptes: { x: 112, y: 94, w: 40, h: 20, label: "Comptes" },
+    habitues: { x: 166, y: 94, w: 34, h: 20, label: "Carnet des habitués" },
+    journal: { x: 174, y: 22, w: 46, h: 34, label: "Journal et avis" },
+    biblio: { x: 234, y: 12, w: 68, h: 102, label: "Encyclopédie" },
+  };
+  function drawOffice(x, t, info) {
+    const rnd = noise(7);
+    const night = info.hour >= 19 || info.hour < 7;
+    x.imageSmoothingEnabled = false;
+    // mur : papier peint rayé
+    R(x, "#2c4639", 0, 0, OFFICE_W, 112);
+    for (let i = 0; i < OFFICE_W; i += 10) { R(x, "#335240", i, 0, 4, 112); R(x, "#284133", i + 4, 0, 1, 112); }
+    for (let i = 5; i < OFFICE_W; i += 20) for (let j = 8; j < 90; j += 16) R(x, "#3e6150", i, j, 1, 1);
+    R(x, "#c9a24a", 0, 0, OFFICE_W, 3); R(x, "#8c6a22", 0, 3, OFFICE_W, 1);
+    // boiseries
+    R(x, "#4a2c1a", 0, 90, OFFICE_W, 22);
+    for (let i = 4; i < OFFICE_W; i += 36) { R(x, "#5a3722", i, 93, 30, 15); R(x, "#3b2314", i, 107, 30, 1); R(x, "#6b4329", i, 93, 30, 1); }
+    R(x, "#2a180e", 0, 111, OFFICE_W, 2);
+    // parquet en point de Hongrie
+    for (let y = 113; y < OFFICE_H; y += 6) for (let xx = -12; xx < OFFICE_W; xx += 12) {
+      const odd = ((y - 113) / 6) % 2;
+      const c = ["#7a4a2a", "#8a5532", "#6d4126"][Math.floor(rnd() * 3)];
+      R(x, c, xx + (odd ? 6 : 0), y, 11, 5);
+      R(x, "#4a2a16", xx + (odd ? 6 : 0) + 11, y, 1, 5);
+    }
+    // tapis
+    x.fillStyle = "#7a1f2d"; x.beginPath(); x.ellipse(158, 156, 96, 18, 0, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = "#c9a24a"; x.lineWidth = 1; x.beginPath(); x.ellipse(158, 156, 90, 15, 0, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = "#a33a3f"; x.beginPath(); x.ellipse(158, 156, 70, 10, 0, 0, Math.PI * 2); x.fill();
+    // fenêtre
+    const sky = x.createLinearGradient(0, 20, 0, 74);
+    if (night) { sky.addColorStop(0, "#0b1030"); sky.addColorStop(1, "#2a2f5e"); } else { sky.addColorStop(0, "#7fb4e8"); sky.addColorStop(1, "#f6d9a8"); }
+    x.fillStyle = sky; x.fillRect(24, 18, 62, 56);
+    if (night) for (let i = 0; i < 14; i++) R(x, "#fff", 26 + ((i * 37) % 58), 20 + ((i * 23) % 26), 1, 1);
+    else { R(x, "#fff6da", 70, 26, 6, 6); }
+    for (let i = 0; i < 9; i++) { const bh = 12 + ((i * 29) % 22); R(x, night ? "#141a33" : "#6a7f99", 24 + i * 7, 74 - bh, 7, bh); if (night) for (let k = 0; k < 3; k++) if ((i + k) % 2) R(x, "#ffd77a", 26 + i * 7, 74 - bh + 3 + k * 5, 2, 2); }
+    R(x, "#f2efe6", 22, 16, 66, 3); R(x, "#f2efe6", 22, 72, 66, 4); R(x, "#f2efe6", 22, 16, 3, 60); R(x, "#f2efe6", 85, 16, 3, 60); R(x, "#f2efe6", 54, 16, 2, 60); R(x, "#f2efe6", 22, 44, 66, 2);
+    // rideaux
+    for (const [cx0, dir] of [[14, 1], [86, -1]]) { R(x, "#7a1f2d", cx0, 10, 10, 72); for (let k = 0; k < 10; k += 3) R(x, "#5a1420", cx0 + k, 10, 1, 72); R(x, "#c9a24a", cx0 + (dir > 0 ? 6 : 1), 50, 3, 3); }
+    R(x, "#8c6a22", 10, 8, 90, 2);
+    // tableau de liège : candidats
+    const sp = OFFICE_SPOTS.recrutement;
+    R(x, "#5a3722", sp.x, sp.y, sp.w, sp.h); R(x, "#c79a62", sp.x + 3, sp.y + 3, sp.w - 6, sp.h - 6);
+    for (let i = 0; i < 70; i++) R(x, rnd() < 0.5 ? "#b88a52" : "#d4a872", sp.x + 3 + rnd() * (sp.w - 7), sp.y + 3 + rnd() * (sp.h - 7), 1, 1);
+    const cands = Math.min(4, info.candidates);
+    for (let i = 0; i < cands; i++) {
+      const px = sp.x + 7 + i * 14, py = sp.y + 8 + (i % 2) * 6;
+      R(x, "#f6ecd6", px, py, 12, 16); R(x, "#8f7a62", px + 2, py + 3, 4, 4); R(x, "#bfae94", px + 2, py + 9, 8, 1); R(x, "#bfae94", px + 2, py + 11, 7, 1); R(x, "#bfae94", px + 2, py + 13, 8, 1);
+      R(x, ["#e0394b", "#3d6bd6", "#2f9e57", "#d9a21b"][i], px + 5, py - 1, 2, 2);
+    }
+    R(x, "#f6ecd6", sp.x + 44, sp.y + 26, 14, 16); R(x, "#5a1420", sp.x + 46, sp.y + 29, 10, 1); for (let k = 0; k < 4; k++) R(x, "#bfae94", sp.x + 46, sp.y + 32 + k * 2, 9, 1);
+    // diplôme et étoiles
+    const dp = OFFICE_SPOTS.journal;
+    R(x, "#8c6a22", dp.x, dp.y, dp.w, dp.h); R(x, "#f6dfa0", dp.x + 1, dp.y + 1, dp.w - 2, dp.h - 2); R(x, "#f6ecd6", dp.x + 4, dp.y + 4, dp.w - 8, dp.h - 8);
+    R(x, "#5a1420", dp.x + 8, dp.y + 8, dp.w - 16, 2);
+    for (let i = 0; i < 5; i++) { const on = i < Math.round(info.stars); const c = on ? "#e0a81a" : "#d8ccb4"; const sx = dp.x + 7 + i * 7, sy = dp.y + 16; R(x, c, sx + 2, sy, 1, 1); R(x, c, sx, sy + 1, 5, 1); R(x, c, sx + 1, sy + 2, 3, 1); R(x, c, sx, sy + 3, 2, 1); R(x, c, sx + 3, sy + 3, 2, 1); }
+    R(x, "#bfae94", dp.x + 8, dp.y + 24, dp.w - 16, 1);
+    // horloge
+    const ck = { x: 204, y: 74 };
+    x.fillStyle = "#8c6a22"; x.beginPath(); x.arc(ck.x, ck.y, 9, 0, Math.PI * 2); x.fill();
+    x.fillStyle = "#f6ecd6"; x.beginPath(); x.arc(ck.x, ck.y, 7.5, 0, Math.PI * 2); x.fill();
+    const hh = (info.hour % 12) / 12 * Math.PI * 2, mm = (info.hour % 1) * Math.PI * 2;
+    x.strokeStyle = "#2a1c12"; x.lineWidth = 1.4; x.beginPath(); x.moveTo(ck.x, ck.y); x.lineTo(ck.x + Math.sin(hh) * 4, ck.y - Math.cos(hh) * 4); x.stroke();
+    x.lineWidth = 1; x.beginPath(); x.moveTo(ck.x, ck.y); x.lineTo(ck.x + Math.sin(mm) * 6, ck.y - Math.cos(mm) * 6); x.stroke();
+    // bibliothèque
+    const bk = OFFICE_SPOTS.biblio;
+    R(x, "#3b2314", bk.x, bk.y, bk.w, bk.h); R(x, "#5a3722", bk.x + 2, bk.y + 2, bk.w - 4, bk.h - 4);
+    const shelves = 4, sh = (bk.h - 8) / shelves;
+    const brnd = noise(31);
+    for (let s2 = 0; s2 < shelves; s2++) {
+      const sy = bk.y + 4 + s2 * sh;
+      R(x, "#2a180e", bk.x + 4, sy, bk.w - 8, sh - 3);
+      R(x, "#6b4329", bk.x + 2, sy + sh - 3, bk.w - 4, 3);
+      if (s2 === 0) {
+        // trophées : un par légende découverte
+        for (let i = 0; i < 12; i++) {
+          const tx = bk.x + 6 + i * 5;
+          if (i < info.legends) { R(x, "#f2c94c", tx, sy + sh - 10, 4, 3); R(x, "#c9a24a", tx + 1, sy + sh - 7, 2, 2); R(x, "#8c6a22", tx, sy + sh - 5, 4, 2); }
+          else R(x, "#3b2314", tx + 1, sy + sh - 5, 2, 2);
+        }
+        continue;
+      }
+      let bx = bk.x + 5;
+      while (bx < bk.x + bk.w - 8) {
+        const bw = 3 + Math.floor(brnd() * 3), bh = sh - 6 - Math.floor(brnd() * 5);
+        const c = ["#7a1f2d", "#2c5aa0", "#2f7d4f", "#c9a24a", "#5a3a7a", "#b5502e", "#e8dfc8"][Math.floor(brnd() * 7)];
+        R(x, c, bx, sy + sh - 3 - bh, bw, bh); R(x, "rgba(255,255,255,0.25)", bx, sy + sh - 3 - bh + 2, bw, 1);
+        bx += bw + (brnd() < 0.15 ? 3 : 0);
+      }
+    }
+    // plante
+    R(x, "#b5502e", 300, 150, 14, 14); R(x, "#8a3a20", 300, 150, 14, 2);
+    for (let i = 0; i < 9; i++) { const a = -2.6 + i * 0.4; x.fillStyle = i % 2 ? "#2f7d4f" : "#3f9a5f"; x.beginPath(); x.ellipse(307 + Math.cos(a) * 9, 140 + Math.sin(a) * 12, 7, 2.5, a, 0, Math.PI * 2); x.fill(); }
+    // le chef derrière son bureau
+    R(x, "#5a1420", 146, 86, 24, 30); R(x, "#7a1f2d", 148, 88, 20, 26);
+    drawPerson(x, { x: 150 / T, y: 102 / T, look: info.chefLook, dir: "down", phase: 0, mood: "happy", seated: true }, t);
+    // bureau
+    R(x, "#3b2314", 92, 112, 136, 40); R(x, "#5a3722", 94, 114, 132, 36);
+    for (let i = 0; i < 3; i++) { R(x, "#4a2c1a", 100 + i * 42, 120, 36, 24); R(x, "#c9a24a", 116 + i * 42, 131, 4, 2); }
+    R(x, "#6b4329", 88, 104, 144, 10); R(x, "#8a5532", 88, 104, 144, 2); R(x, "#2a180e", 88, 113, 144, 1);
+    // sur le bureau : registre, carnet, lampe, téléphone, café
+    const cp = OFFICE_SPOTS.comptes;
+    R(x, "#2c5aa0", cp.x + 4, cp.y + 6, 32, 10); R(x, "#f6ecd6", cp.x + 6, cp.y + 4, 13, 10); R(x, "#f6ecd6", cp.x + 21, cp.y + 4, 13, 10);
+    for (let k = 0; k < 4; k++) { R(x, "#bfae94", cp.x + 7, cp.y + 6 + k * 2, 11, 1); R(x, k % 2 ? "#2f9e57" : "#bfae94", cp.x + 22, cp.y + 6 + k * 2, 11, 1); }
+    const hp = OFFICE_SPOTS.habitues;
+    R(x, "#c2185b", hp.x + 6, hp.y + 4, 22, 12); R(x, "#ff6b8a", hp.x + 6, hp.y + 4, 22, 2); R(x, "#f6dfa0", hp.x + 25, hp.y + 4, 2, 12);
+    if (info.regulars) { R(x, "#fff", hp.x + 13, hp.y + 8, 2, 1); R(x, "#fff", hp.x + 16, hp.y + 8, 2, 1); R(x, "#fff", hp.x + 13, hp.y + 9, 5, 1); R(x, "#fff", hp.x + 14, hp.y + 10, 3, 1); }
+    // lampe de bureau
+    R(x, "#2f7d4f", 98, 92, 14, 5); R(x, "#c9a24a", 104, 97, 2, 8); R(x, "#8c6a22", 100, 104, 10, 2);
+    // café fumant
+    R(x, "#f2efe6", 212, 98, 7, 7); R(x, "#5a3722", 213, 99, 5, 2); R(x, "#f2efe6", 219, 100, 2, 3);
+    for (let i = 0; i < 3; i++) { const sy = 94 - ((t * 10 + i * 5) % 14); R(x, `rgba(255,255,255,${0.35 - ((t * 10 + i * 5) % 14) / 45})`, 214 + Math.sin(t * 2 + i) * 2, sy, 2, 2); }
+    // lumière chaude de la lampe
+    x.save(); x.globalCompositeOperation = "lighter";
+    const lg = x.createRadialGradient(105, 100, 2, 105, 110, 70);
+    lg.addColorStop(0, "rgba(255,210,130,0.32)"); lg.addColorStop(1, "rgba(255,210,130,0)");
+    x.fillStyle = lg; x.fillRect(0, 0, OFFICE_W, OFFICE_H);
+    if (!night) { const wl = x.createLinearGradient(24, 74, 80, 170); wl.addColorStop(0, "rgba(255,236,190,0.18)"); wl.addColorStop(1, "rgba(255,236,190,0)"); x.fillStyle = wl; x.beginPath(); x.moveTo(24, 74); x.lineTo(88, 74); x.lineTo(140, 176); x.lineTo(50, 176); x.closePath(); x.fill(); }
+    x.restore();
+    // ambiance générale
+    x.fillStyle = night ? "rgba(10,12,40,0.28)" : "rgba(255,190,120,0.06)"; x.fillRect(0, 0, OFFICE_W, OFFICE_H);
+    const vg = x.createRadialGradient(160, 100, 60, 160, 100, 220);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(10,5,2,0.55)");
+    x.fillStyle = vg; x.fillRect(0, 0, OFFICE_W, OFFICE_H);
+    // repères des zones cliquables
+    Object.entries(OFFICE_SPOTS).forEach(([k, z]) => {
+      if (info.hover !== k && !(info.badges && info.badges[k])) return;
+      x.strokeStyle = info.hover === k ? "rgba(255,226,140,0.95)" : `rgba(255,226,140,${0.4 + 0.4 * Math.sin(t * 4)})`;
+      x.lineWidth = 1; x.strokeRect(z.x - 1.5, z.y - 1.5, z.w + 3, z.h + 3);
+    });
+  }
+
+  /* signes distinctifs : lunettes de star, étoile, cœur d'habitué, béret du critique */
+  function drawMarks(x, p, t) {
+    const px = Math.round(p.x * T), py = Math.round(p.y * T) + (p.seated ? -1 : 0);
+    const L = p.look || {};
+    if (L.shades) { R(x, "#111", px + 5, py - 5, 3, 2); R(x, "#111", px + 9, py - 5, 3, 2); R(x, "#111", px + 8, py - 5, 1, 1); }
+    if (p.critic) { R(x, "#2a2a32", px + 4, py - 10, 9, 2); R(x, "#2a2a32", px + 6, py - 11, 5, 1); R(x, "#2a2a32", px + 8, py - 12, 1, 1); }
+    if (p.star && p.group) {
+      const by = py - 17 + Math.sin(t * 3 + p.phase) * 1;
+      if (p.group.vip) {
+        const c = "#ffd84a";
+        R(x, c, px + 7, by, 2, 1); R(x, c, px + 5, by + 1, 6, 1); R(x, c, px + 6, by + 2, 4, 1); R(x, c, px + 5, by + 3, 2, 1); R(x, c, px + 9, by + 3, 2, 1);
+      } else if (p.group.regular) {
+        const c = "#ff6b8a";
+        R(x, c, px + 5, by, 2, 1); R(x, c, px + 9, by, 2, 1); R(x, c, px + 5, by + 1, 6, 1); R(x, c, px + 6, by + 2, 4, 1); R(x, c, px + 7, by + 3, 2, 1);
+      }
+    }
+  }
+
   /* ---------- bulles, barres, étiquettes ---------- */
   function bubble(x, X, Y, kind, t) {
     const bx = X + 2, by = Y - 18 + Math.sin(t * 4) * 1;
@@ -562,6 +716,7 @@ window.CFWorld = (() => {
     R(x, "#ffffff", bx, by, 12, 10);
     R(x, "#ffffff", bx + 3, by + 10, 3, 2);
     const ICONS = {
+      help: () => { R(x, "#ffd84a", bx, by, 12, 10); R(x, "#8c4a00", bx + 3, by + 2, 2, 5); R(x, "#8c4a00", bx + 5, by + 1, 2, 6); R(x, "#8c4a00", bx + 7, by + 2, 2, 5); R(x, "#8c4a00", bx + 3, by + 7, 6, 2); },
       hand: () => { R(x, "#e0394b", bx + 5, by + 2, 2, 5); R(x, "#e0394b", bx + 5, by + 8, 2, 1); },
       wait: () => { R(x, "#555", bx + 2, by + 4, 2, 2); R(x, "#555", bx + 5, by + 4, 2, 2); R(x, "#555", bx + 8, by + 4, 2, 2); },
       heart: () => { R(x, "#e0394b", bx + 2, by + 2, 3, 3); R(x, "#e0394b", bx + 7, by + 2, 3, 3); R(x, "#e0394b", bx + 3, by + 5, 6, 2); R(x, "#e0394b", bx + 5, by + 7, 2, 1); },
@@ -608,7 +763,7 @@ window.CFWorld = (() => {
   return {
     T, COLS, ROWS, W, H, DOOR, PASS_SLOTS, BAR_X0, BAR_X1, BAR_PICK, HOST,
     zoneAt, reserved, footprint, seatsOf, tableCells, serviceSpots, stationSpot, buildGrid, canPlace, path,
-    renderStatic, drawStation, drawTable, drawTableFront, chair, drawStool, drawDeco, drawPerson, bubble, bar, lighting,
+    renderStatic, drawStation, drawTable, drawTableFront, chair, drawStool, drawDeco, drawPerson, drawMarks, drawOffice, OFFICE_SPOTS, OFFICE_W, OFFICE_H, bubble, bar, lighting,
     SKINS, HAIRC, SHIRTS, R, loadSprites, SPR,
   };
 })();

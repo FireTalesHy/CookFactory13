@@ -4,6 +4,11 @@
 
 Jeu de gestion de restaurant de cuisine du monde, dans le navigateur. HTML, CSS et JavaScript, sans dépendance.
 
+- **Une pièce par écran** : la salle, la cuisine, le bar et le bureau du chef, chacun avec sa vue et son panneau. Touches 1 à 4, et des pastilles signalent ce qui demande ton attention.
+- **Des PNJ vivants** : clients et équipe parlent dans des bulles (arrivée, commande, dégustation, impatience, adieux…). Des **habitués** reviennent, s'attachent à toi, font ta pub, te confient leurs recettes et finissent par venir avec des amis. Célébrités et critique gastronomique pimentent le service.
+- **Mini-jeux de cuisine** : clique sur « Aider » pour couper, retourner, frire ou remuer toi-même. Plat meilleur, cuisson plus rapide.
+- **Événements du jour** : car de touristes, happy hour, jour de pluie, jour de marché, célébrité, critique attendu.
+- **Chef Mireille**, la mentore : un tutoriel guidé pas à pas, puis des conseils au fil du jeu.
 - **Service en direct** dans un restaurant en pixel art, vue 3/4 : cuisine, salle et bar animés, lumière qui change de 11 h à 23 h.
 - **Labo de recettes** : base, protéine, technique, légumes, sauce, garnitures. Note, nom, cuisine d'origine et prix conseillé en direct. **12 recettes légendaires** cachées (pad thaï, ramen, butter chicken, tacos al pastor…).
 - **Plats en HD** dessinés en code, couche par couche, avec vapeur, grésillement et flammes animés.
@@ -29,12 +34,14 @@ puis ouvrir http://localhost:8000. La partie est sauvegardée dans le navigateur
 ```
 index.html          structure de la page
 css/ui.css          interface
-js/data.js          contenu : ingrédients, techniques, légendaires, boissons, mobilier, clients
+js/data.js          contenu : ingrédients, techniques, légendaires, classiques, boissons, mobilier, clients
+js/lines.js         dialogues des clients, de l'équipe et de la mentore, événements, traits des habitués
+js/minigames.js     mini-jeux de cuisine (couper, retourner, frire, remuer)
 js/dish.js          rendu HD des plats, ingrédients et boissons
 js/showcase.js      scène de présentation (particules par pays, lumières, ruban doré)
-js/world.js         restaurant en pixel art : plan, chemins, décor, personnages
+js/world.js         restaurant en pixel art : plan, chemins, décor, personnages, bureau du chef
 js/game.js          logique : recettes, service, personnel, réputation, sauvegarde
-js/ui.js            panneaux, labo, encyclopédie, bilan
+js/ui.js            pièces et caméra, bulles de dialogue, mentore et tutoriel, panneaux, labo, encyclopédie, bilan
 assets/sprites/     sprites pixel art (personnages et mobilier) + sprites.json
 tools/sprites.mts   script qui génère les sprites
 ```
