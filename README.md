@@ -1,6 +1,8 @@
 # CookFactory
 
-**▶ Jouer : https://firetaleshy.github.io/CookFactory13/**
+**▶ Jouer : https://firetaleshy.github.io/WBwyzanfiret/play/cookfactory/** (sur GameBank)
+
+Adresse propre au dépôt, une fois GitHub Pages activé (Settings → Pages → branche `main`, dossier racine) : https://firetaleshy.github.io/CookFactory13/
 
 Jeu de gestion de restaurant de cuisine du monde, dans le navigateur. HTML, CSS et JavaScript, sans dépendance.
 
