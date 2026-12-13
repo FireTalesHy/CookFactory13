@@ -1,5 +1,7 @@
 # CookFactory
 
+**▶ Jouer : https://firetaleshy.github.io/CookFactory13/**
+
 Jeu de gestion de restaurant de cuisine du monde, dans le navigateur. HTML, CSS et JavaScript, sans dépendance.
 
 - **Service en direct** dans un restaurant en pixel art, vue 3/4 : cuisine, salle et bar animés, lumière qui change de 11 h à 23 h.
